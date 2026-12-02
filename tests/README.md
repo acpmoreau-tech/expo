@@ -2,6 +2,8 @@
 
 Deux suites, lancées automatiquement par GitHub (`.github/workflows/tests.yml`) sur chaque demande de
 fusion et chaque envoi sur `main`. Une demande de fusion ne peut pas être fusionnée si elles échouent.
+La synchro quotidienne (`.github/workflows/sync.yml`) lance aussi les deux suites sur son commit de données
+avant de le publier sur `main`.
 
 | Suite | Fichier | Ce qui est vérifié |
 |---|---|---|

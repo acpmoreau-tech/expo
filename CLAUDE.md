@@ -110,9 +110,12 @@ jours ou semaines). Une **section enfants** liste les ateliers et visites pour e
 - **Avant chaque modification** du code (`expo_sync/`, `site/`, `config/`) : mettre à jour ou ajouter d'abord
   les tests qui décrivent le comportement voulu, vérifier qu'ils échouent si besoin, puis modifier le code.
 - **Avant chaque fusion** : les deux suites doivent passer en local, puis sur la demande de fusion (contrôle
-  GitHub « Tests de bout en bout », obligatoire sur `main` via une règle du dépôt ; seul le robot de synchro
-  quotidienne, GitHub Actions, peut envoyer directement sur `main`). Ne jamais désactiver ni contourner un test
-  pour obtenir du vert.
+  GitHub « Tests de bout en bout », obligatoire sur `main` via la règle du dépôt « Tests obligatoires » : tout
+  commit qui arrive sur `main` doit porter ce contrôle au vert). Le robot de synchro quotidienne n'a pas
+  d'exception (GitHub refuse GitHub Actions comme exception) : `sync.yml` envoie son commit de données sur la
+  branche de passage `robot/synchro-donnees`, y lance les deux suites, publie le résultat comme contrôle
+  « Tests de bout en bout » sur ce commit, puis l'envoie sur `main` seulement s'il est vert.
+  Ne jamais désactiver ni contourner un test pour obtenir du vert.
 - Suites (détail dans `tests/README.md`) :
   - `python -m unittest discover -s tests -t . -v` : collecte complète avec sources, Notion et e-mail simulés ;
   - `npm ci && npm run test:e2e` : application web dans Chromium (ordinateur + téléphone), données fictives
