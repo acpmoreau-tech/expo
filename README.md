@@ -1,8 +1,10 @@
 # Expos Paris
 
 Application privée qui liste les expositions visitables à Paris et en petite couronne,
-avec les créneaux disponibles et une section enfants. Interface V1 : **Notion**
-(projet « App Expos Paris », bases *Expositions* et *Créneaux*).
+avec les créneaux disponibles et une section enfants. Deux interfaces :
+
+- **application web** (`site/`) : installable sur téléphone, hébergée gratuitement sur Cloudflare Pages ;
+- **Notion** (projet « App Expos Paris », bases *Expositions* et *Créneaux*), qui sert aussi d'espace de pilotage.
 
 ## Fonctionnement
 
@@ -13,13 +15,32 @@ Chaque matin, GitHub Actions (`.github/workflows/sync.yml`) lance `python -m exp
 2. lit les créneaux réels des billetteries SecuTix listées dans `config/billetteries.json` ;
 3. met à jour les bases Notion (création, mise à jour si changement, archivage des créneaux passés
    et des expositions terminées depuis plus de 7 jours, sauf favoris) ;
-4. envoie un récapitulatif par e-mail : favoris qui ferment dans 7 jours ou 1 jour, créneaux
+4. écrit `site/data/expos.json`, lu par l'application web (le workflow le commite, ce qui redéploie le site) ;
+5. envoie un récapitulatif par e-mail : favoris qui ferment dans 7 jours ou 1 jour, créneaux
    disponibles sur les favoris, nouveautés.
 
 Les colonnes **Favori**, **À voir** et **Note perso** de Notion ne sont jamais modifiées par le script.
 `data/etat.json` mémorise l'empreinte de chaque ligne pour n'écrire dans Notion que ce qui change.
 
 Aucune dépendance externe : Python 3.11+ et sa bibliothèque standard.
+
+## Application web (`site/`)
+
+Site statique sans étape de construction : `index.html`, `style.css`, `app.js`, Leaflet copié dans
+`site/vendor/leaflet/` (carte OpenStreetMap), service worker (`sw.js`) pour l'ouverture hors connexion.
+
+- Onglets : **Expos**, **Enfants** (filtre par âge), **Carte**, **Agenda** (21 jours : séances, créneaux,
+  ouvertures, derniers jours), **Favoris**.
+- Filtres : recherche, aujourd'hui / 48 h, gratuit, ferme bientôt (≤ 14 j), créneaux libres, adapté aux enfants,
+  thème, arrondissement, âge ; tri. Les filtres sont mémorisés.
+- Les fiches « Exposition » de moins de 3 semaines avec ≤ 4 dates (conférences, visites guidées…) sont
+  exportées avec le type « Événement » et masquées par défaut dans l'onglet Expos.
+- Favoris et « à voir » : enregistrés **dans le navigateur** de chaque appareil (pas encore reliés à Notion).
+
+Hébergement : Cloudflare Pages relié au dépôt GitHub (aucune commande de build, dossier de sortie `site`),
+protégé par Cloudflare Access (liste d'adresses e-mail autorisées).
+
+Tester en local : `python -m http.server -d site 8000` puis http://localhost:8000.
 
 ## Mise en route (une fois)
 
@@ -36,5 +57,5 @@ Aucune dépendance externe : Python 3.11+ et sa bibliothèque standard.
 ## Développement
 
 ```bash
-python -m expo_sync --dry-run   # collecte seule, écrit data/apercu.json
+python -m expo_sync --dry-run   # collecte seule, écrit data/apercu.json et site/data/expos.json
 ```
