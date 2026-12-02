@@ -1,4 +1,5 @@
 name: Synchro quotidienne expos
+# Lance chaque matin la collecte des expositions et la mise à jour de Notion (voir README).
 
 on:
   schedule:
