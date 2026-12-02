@@ -80,7 +80,7 @@ jours ou semaines). Une **section enfants** liste les ateliers et visites pour e
   Branche de production = `main` ; le commit quotidien du workflow redéploie le site.
   Protection : Cloudflare Access (code par e-mail ; Google possible ensuite).
 - État au 2026-12-02 : premier déploiement lancé sur `main` (synchro manuelle réussie à 10:02 UTC) ; adresse
-  `expo.<compte>.workers.dev` (à noter ici quand l'utilisateur la donne) ; **Access pas encore activé**.
+  https://expo.acp-moreau.workers.dev/ ; **Access pas encore activé**.
   Enseignements : « Retry build » rejoue le build sur sa branche d'origine — pour redéployer après un
   changement de réglage, il faut un nouveau commit sur `main` (ex. lancer le workflow à la main). Pas d'accès
   réseau à `*.workers.dev` depuis l'environnement Claude Code : demander des captures à l'utilisateur.
