@@ -1,0 +1,123 @@
+# CLAUDE.md – Expos Paris
+
+Contexte du projet pour les sessions Claude Code. Langue de travail : **français** (réponses, commentaires,
+messages de commit, textes de l'interface).
+
+## Objectif
+
+Application **privée** (cercle familial et amical, pas de public) qui liste les expositions visitables à Paris
+et en petite couronne, aide à en choisir une et montre les **créneaux disponibles** (dans quelques heures,
+jours ou semaines). Une **section enfants** liste les ateliers et visites pour enfants, avec leurs créneaux.
+
+## Contraintes (validées par l'utilisateur le 2026-12-02)
+
+- **Strictement 0 €** : services gratuits uniquement (pas d'API payante, pas de carte bancaire, pas de domaine payant).
+- Accessible à distance sur ordinateur et téléphone.
+- Accès limité à un cercle privé ; V1 pour l'utilisateur seul, gestion des droits plus tard (connexion Google envisagée).
+- Comptes disponibles : GitHub, Notion, Google. Cloudflare (gratuit) accepté pour l'hébergement web.
+- L'utilisateur ne développe pas : Claude fait évoluer l'application et explique les manipulations pas à pas,
+  sans jargon, en donnant les clics exacts.
+
+## Périmètre fonctionnel souhaité
+
+- Lieux : grands musées, musées de la Ville de Paris, lieux immersifs, Paris + petite couronne ; expositions
+  temporaires et permanentes ; **sélection resserrée mais fiable** (liste blanche `config/lieux.json`).
+- Infos par exposition : description, image, lieu, dates, horaires, créneaux, prix (pas de gestion des cartes
+  d'abonnement), temps de visite, note (non disponible gratuitement pour l'instant).
+- Filtres : thématique, prix/gratuit, dernière minute (aujourd'hui / 48 h), arrondissement, ferme bientôt,
+  adapté aux enfants, âge.
+- Section enfants : tous âges (filtre par âge), toutes activités, à tout moment ; pas de calendrier des
+  vacances scolaires.
+- Favoris / « à voir », alertes (fermeture proche, créneaux libres, nouveautés). Pas de gestion de groupe.
+- Vues souhaitées (brainstorm initial) : cartes (vue principale), carte de Paris, calendrier.
+- Données mises à jour **une fois par jour** pour commencer.
+
+## Décisions prises (2026-12-02)
+
+1. **Données** : stratégie hybride à 3 niveaux
+   - socle **open data Ville de Paris « Que faire à Paris ? »** (API OpenDataSoft, sans clé) ;
+   - **créneaux réels** lus sur les billetteries accessibles (SecuTix d'abord) ;
+   - **repli** : lien « Réserver » + mention réservation obligatoire/conseillée pour les lieux protégés.
+2. **Interface V1 : Notion** (fait). **Étape suivante : application web** (nouvelle conversation).
+3. **Hébergement web : Cloudflare** gratuit (Pages + Access avec connexion Google, ≤ 50 utilisateurs gratuits).
+4. **Alertes : e-mail** (Gmail SMTP, mot de passe d'application) pour commencer ; ntfy / Telegram possibles plus tard.
+
+## Ce qui existe (état au 2026-12-02)
+
+### Code (`expo_sync/`, Python 3.11+, bibliothèque standard uniquement)
+
+- `opendata.py` : collecte « Que faire à Paris » (tags `Expo`, `Enfants`, champ `childrens`), filtre sur la
+  liste blanche, normalise (type, thèmes, prix, réservation, âge minimum extrait du texte « À partir de N ans »,
+  ouvertures, coordonnées, image). Les séances des activités enfants (30 jours) deviennent des créneaux
+  à disponibilité « Inconnue ».
+  ⚠️ Les `occurrences` ont un décalage horaire faux : on garde l'heure murale en Europe/Paris.
+- `secutix.py` : lit les pages produit `/selection/timeslotpass?productId=…` des boutiques SecuTix ; le HTML
+  contient `calendarConfiguration` (par date : `numPerformances`, `availability` GOOD/…) et un JSON-LD Event.
+  Respecte robots.txt, 1 s entre requêtes. Boutiques dans `config/billetteries.json`.
+- `notion.py` : synchro vers Notion (API `Notion-Version: 2022-06-28`, ~3 req/s). Upsert par la colonne
+  « ID source » ; n'écrit que ce qui change (empreintes dans `data/etat.json`, commité par le workflow).
+  **Ne modifie jamais** les champs personnels « Favori », « À voir », « Note perso ».
+  Archive les créneaux passés et les expositions terminées depuis > 7 jours (sauf favoris).
+- `alerts.py` : récapitulatif e-mail (favoris qui ferment à J-7 et J-1, créneaux libres sur favoris à 7 jours,
+  nouveautés — sauf au tout premier passage, sources en erreur).
+- `__main__.py` : `python -m expo_sync` (synchro réelle) ou `python -m expo_sync --dry-run`
+  (collecte seule → `data/apercu.json`, ignoré par git).
+
+### Automatisation
+
+- `.github/workflows/sync.yml` : tous les jours à 05:17 UTC + lancement manuel. Secrets GitHub :
+  `NOTION_TOKEN`, `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `ALERT_TO` (facultatif). Premier passage réussi le
+  2026-12-02 : 152 fiches (132 expositions, 20 activités enfants), 90 créneaux (2 temps réel Pompidou).
+- La branche par défaut du dépôt est `claude/sharp-cori-s458z4` (premier envoi dans un dépôt vide) ;
+  les tâches programmées GitHub ne tournent que sur la branche par défaut. Renommage en `main` possible.
+- Le dépôt `acpmoreau-tech/expo` est **public** (aucun secret dedans). Le rendre privé reste une option.
+- Si GitHub n'affiche pas un workflow ajouté au premier envoi : pousser un petit commit qui touche le fichier.
+
+### Notion (espace « Espace de Alexandre Moreau »)
+
+- Fiche projet **App Expos Paris** (base Projets) : https://app.notion.com/p/42a1d4dc522281b399a2e0a77f930134
+  — décisions et état du projet ; documents liés : « Paris Exhibition App – Brainstorm Summary » et
+  « Expos Paris – Exploration données & visualisation » (rapport comparatif des sources et des interfaces).
+- Base **Expositions** : database `42a1d4dc5222811680d0f1dc8a37b262`, data source
+  `collection://42a1d4dc-5222-8118-bf43-000b49f239d5`. Vues : Expositions (galerie), Enfants, Calendrier, Mes favoris.
+- Base **Créneaux** : database `42a1d4dc522281e89a33d0662bd55cab`, data source
+  `collection://42a1d4dc-5222-81de-9328-000b570a0553`, relation « Exposition » ↔ « Créneaux ».
+  Vues : Prochains créneaux, Calendrier des créneaux.
+- Connexion Notion interne « Expos Paris » (jeton = secret GitHub `NOTION_TOKEN`) avec accès à la page projet.
+- Préférences de l'utilisateur : Notion sert de mémoire partagée (documents, décisions, état) ; le code et
+  la doc technique restent dans le dépôt. Demander avant de créer de nouvelles bases ou de réorganiser.
+
+## Enseignements de l'exploration des données
+
+| Source | Résultat |
+|---|---|
+| Open data « Que faire à Paris » | ✅ ~394 expos en cours/à venir, MAJ quotidienne, GPS, prix, lien de réservation, public/âge en texte libre. Pas de disponibilité temps réel. Centre Pompidou absent (bâtiment fermé pour travaux). |
+| SecuTix – Centre Pompidou | ✅ lisible en HTTP simple (calendrier par date). |
+| SecuTix – Paris Musées | 🟡 file d'attente `peak34-2.secutix.com` ; désactivé (`actif: false`), à tester depuis GitHub Actions. |
+| Louvre (`ticket.louvre.fr`), Orsay/Orangerie, Fondation Louis Vuitton | 🔴 Cloudflare / 403 depuis le cloud : ne pas contourner, afficher le lien « Réserver ». |
+| Musée des Arts Décoratifs | 🟡 créneaux chargés en JavaScript (nécessiterait Playwright). |
+| Atelier des Lumières (`tickets.atelier-lumieres.com`), Grand Palais | ❓ non testés. |
+| OpenAgenda | ⏸️ API gratuite avec clé, non testée. |
+| Revendeurs (Tiqets, Fever…) | ❌ API réservées aux partenaires. |
+| Notes Google Places | ❌ compte de facturation requis (contraire au 0 €). |
+
+## Prochaine étape : application web (nouvelle conversation)
+
+Pistes déjà évoquées, **à confirmer avec l'utilisateur** :
+- Application web statique installable (PWA) : vues cartes, carte OpenStreetMap (Leaflet), calendrier,
+  section enfants, filtres combinés, « disponible dans X h ».
+- Hébergement Cloudflare Pages (déploiement depuis ce dépôt) + Cloudflare Access (connexion Google, liste
+  blanche d'e-mails). GitHub Pages exigerait un dépôt public sans vraie protection.
+- Source de données : faire produire par `expo_sync` un export JSON (ex. `data/expos.json`, `data/creneaux.json`)
+  lu par l'application, plutôt que d'appeler Notion depuis le navigateur (le jeton Notion ne doit jamais être
+  exposé côté client). Les favoris vivent aujourd'hui dans Notion : décider s'ils restent dans Notion
+  (écriture via une fonction Cloudflare côté serveur) ou passent dans l'application.
+- Garder Notion comme espace de pilotage (et éventuellement comme interface secondaire).
+
+## Environnement Claude Code
+
+- Environnement cloud personnel **« expo »** : réseau limité aux sites open data et billetteries des musées
+  (opendata.paris.fr, api.openagenda.com, billetteries Pompidou, Orsay, Paris Musées, Louvre, MAD…).
+  Ajouter un hôte si une nouvelle source est nécessaire. api.notion.com n'y est pas : la synchro réelle tourne
+  dans GitHub Actions ; en session, utiliser le connecteur Notion.
+- Ne jamais demander à l'utilisateur de coller un jeton ou un mot de passe dans la conversation.
