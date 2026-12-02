@@ -42,7 +42,7 @@ jours ou semaines). Une **section enfants** liste les ateliers et visites pour e
 3. **Hébergement web : Cloudflare** gratuit (Pages + Access avec connexion Google, ≤ 50 utilisateurs gratuits).
 4. **Alertes : e-mail** (Gmail SMTP, mot de passe d'application) pour commencer ; ntfy / Telegram possibles plus tard.
 
-## Ce qui existe (état au 2026-12-02)
+## Ce qui existe (état au 2026-12-02, fin de journée)
 
 ### Code (`expo_sync/`, Python 3.11+, bibliothèque standard uniquement)
 
@@ -77,13 +77,27 @@ jours ou semaines). Une **section enfants** liste les ateliers et visites pour e
   e-mail utilisent toujours les favoris Notion. Piste : fonction Cloudflare Pages côté serveur écrivant dans Notion.
 - Déploiement : projet Cloudflare **Workers** « expo » (assets statiques, créé par l'utilisateur via Workers & Pages)
   relié au dépôt ; commande de déploiement `npx wrangler deploy`, config `wrangler.jsonc` (assets = `./site`).
-  Branche de production = `main` ; le commit quotidien du workflow redéploie le site.
+  Branche de production = `main` ; le commit quotidien du workflow redéploie le site. Les autres branches
+  lancent `wrangler preview`, qui exige le bloc `"previews": {}` dans `wrangler.jsonc` (son absence faisait
+  échouer toutes les constructions « Workers Builds: expo » jusqu'au 2026-12-02, corrigé par la PR #4).
+  Le journal de construction n'est visible que dans le tableau de bord Cloudflare (demander une capture).
   Protection : Cloudflare Access (code par e-mail ; Google possible ensuite).
 
 ### Automatisation
 
-- `.github/workflows/tests.yml` : tests de bout en bout sur chaque demande de fusion et chaque envoi sur `main`.
-- `.github/workflows/sync.yml` : tous les jours à 05:17 UTC + lancement manuel. Secrets GitHub :
+- `.github/workflows/tests.yml` : contrôle « Tests de bout en bout » sur chaque demande de fusion et chaque envoi
+  sur `main`.
+- Règle du dépôt **« Tests obligatoires »** (Settings → Rules → Rulesets, active depuis le 2026-12-02, créée par
+  l'utilisateur par import JSON) sur la branche par défaut : contrôle « Tests de bout en bout » obligatoire,
+  suppression et envoi forcé interdits, **aucune exception** (GitHub refuse « GitHub Actions » comme exception :
+  erreur « invalid actor »). Pas d'obligation de demande de fusion, mais tout commit de `main` doit porter le
+  contrôle au vert. Claude ne peut pas modifier les réglages du dépôt (refus du relais) : préparer un JSON à
+  importer ou donner les clics. Claude peut en revanche ouvrir et fusionner une demande de fusion via `gh api`
+  quand l'utilisateur le demande.
+- `.github/workflows/sync.yml` : tous les jours à 05:17 UTC + lancement manuel. Le commit de données passe par
+  la branche `robot/synchro-donnees`, les deux suites y sont lancées, le résultat est publié comme contrôle
+  « Tests de bout en bout » sur ce commit, puis il est envoyé sur `main` seulement s'il est vert (première
+  exécution avec ce fonctionnement : 2026-12-03, à vérifier). Secrets GitHub :
   `NOTION_TOKEN`, `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `ALERT_TO` (facultatif). Premier passage réussi le
   2026-12-02 : 152 fiches (132 expositions, 20 activités enfants), 90 créneaux (2 temps réel Pompidou).
 - La branche par défaut du dépôt est `main` (renommée le 2026-12-02 depuis `claude/sharp-cori-s458z4`) ;
@@ -117,7 +131,8 @@ jours ou semaines). Une **section enfants** liste les ateliers et visites pour e
   « Tests de bout en bout » sur ce commit, puis l'envoie sur `main` seulement s'il est vert.
   Ne jamais désactiver ni contourner un test pour obtenir du vert.
 - Suites (détail dans `tests/README.md`) :
-  - `python -m unittest discover -s tests -t . -v` : collecte complète avec sources, Notion et e-mail simulés ;
+  - `python -m unittest discover -s tests -t . -v` : collecte complète avec sources, Notion et e-mail simulés
+    (`tests/test_chaine.py`) et configuration Cloudflare (`tests/test_configuration.py`) ;
   - `npm ci && npm run test:e2e` : application web dans Chromium (ordinateur + téléphone), données fictives
     `tests/e2e/donnees/expos.json`, horloge figée au 2026-12-10 10:00 Paris. En session cloud, Chromium est
     préinstallé : ne pas lancer `playwright install` (`@playwright/test` est épinglé sur la version présente).
