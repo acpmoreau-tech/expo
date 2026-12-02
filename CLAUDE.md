@@ -76,7 +76,7 @@ jours ou semaines). Une **section enfants** liste les ateliers et visites pour e
 - Favoris et « à voir » stockés dans le navigateur (par appareil) — **pas synchronisés avec Notion** ; les alertes
   e-mail utilisent toujours les favoris Notion. Piste : fonction Cloudflare Pages côté serveur écrivant dans Notion.
 - Déploiement prévu : Cloudflare Pages relié au dépôt (dossier de sortie `site`, aucune commande de build),
-  branche de production = branche par défaut ; le commit quotidien du workflow redéploie le site.
+  branche de production = `main` ; le commit quotidien du workflow redéploie le site.
   Protection : Cloudflare Access (code par e-mail ; Google possible ensuite).
 
 ### Automatisation
@@ -84,8 +84,8 @@ jours ou semaines). Une **section enfants** liste les ateliers et visites pour e
 - `.github/workflows/sync.yml` : tous les jours à 05:17 UTC + lancement manuel. Secrets GitHub :
   `NOTION_TOKEN`, `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `ALERT_TO` (facultatif). Premier passage réussi le
   2026-12-02 : 152 fiches (132 expositions, 20 activités enfants), 90 créneaux (2 temps réel Pompidou).
-- La branche par défaut du dépôt est `claude/sharp-cori-s458z4` (premier envoi dans un dépôt vide) ;
-  les tâches programmées GitHub ne tournent que sur la branche par défaut. Renommage en `main` possible.
+- La branche par défaut du dépôt est `main` (renommée le 2026-12-02 depuis `claude/sharp-cori-s458z4`) ;
+  les tâches programmées GitHub ne tournent que sur la branche par défaut.
 - Le dépôt `acpmoreau-tech/expo` est **public** (aucun secret dedans). Le rendre privé reste une option.
 - Si GitHub n'affiche pas un workflow ajouté au premier envoi : pousser un petit commit qui touche le fichier.
 
