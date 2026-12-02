@@ -1,0 +1,49 @@
+name: Tests
+# Vérifie chaque demande de fusion (pull request) et chaque envoi sur main :
+# tests de bout en bout de la collecte (Python) et de l'application web (navigateur Chromium).
+# Les données utilisées sont fictives : aucun secret ni accès aux vraies sources.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Tests de bout en bout
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Collecte quotidienne (sources simulées)
+        run: python -m unittest discover -s tests -t . -v
+      - name: Installation de Playwright et Chromium
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Application web (ordinateur et téléphone)
+        run: npx playwright test
+      - name: Rapport en cas d'échec
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapport-playwright
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7

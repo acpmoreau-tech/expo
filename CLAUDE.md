@@ -82,6 +82,7 @@ jours ou semaines). Une **section enfants** liste les ateliers et visites pour e
 
 ### Automatisation
 
+- `.github/workflows/tests.yml` : tests de bout en bout sur chaque demande de fusion et chaque envoi sur `main`.
 - `.github/workflows/sync.yml` : tous les jours à 05:17 UTC + lancement manuel. Secrets GitHub :
   `NOTION_TOKEN`, `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `ALERT_TO` (facultatif). Premier passage réussi le
   2026-12-02 : 152 fiches (132 expositions, 20 activités enfants), 90 créneaux (2 temps réel Pompidou).
@@ -103,6 +104,25 @@ jours ou semaines). Une **section enfants** liste les ateliers et visites pour e
 - Connexion Notion interne « Expos Paris » (jeton = secret GitHub `NOTION_TOKEN`) avec accès à la page projet.
 - Préférences de l'utilisateur : Notion sert de mémoire partagée (documents, décisions, état) ; le code et
   la doc technique restent dans le dépôt. Demander avant de créer de nouvelles bases ou de réorganiser.
+
+## Règle de travail : tests de bout en bout (demandée par l'utilisateur le 2026-12-02)
+
+- **Avant chaque modification** du code (`expo_sync/`, `site/`, `config/`) : mettre à jour ou ajouter d'abord
+  les tests qui décrivent le comportement voulu, vérifier qu'ils échouent si besoin, puis modifier le code.
+- **Avant chaque fusion** : les deux suites doivent passer en local, puis sur la demande de fusion (contrôle
+  GitHub « Tests de bout en bout », obligatoire sur `main` via la règle du dépôt « Tests obligatoires » : tout
+  commit qui arrive sur `main` doit porter ce contrôle au vert). Le robot de synchro quotidienne n'a pas
+  d'exception (GitHub refuse GitHub Actions comme exception) : `sync.yml` envoie son commit de données sur la
+  branche de passage `robot/synchro-donnees`, y lance les deux suites, publie le résultat comme contrôle
+  « Tests de bout en bout » sur ce commit, puis l'envoie sur `main` seulement s'il est vert.
+  Ne jamais désactiver ni contourner un test pour obtenir du vert.
+- Suites (détail dans `tests/README.md`) :
+  - `python -m unittest discover -s tests -t . -v` : collecte complète avec sources, Notion et e-mail simulés ;
+  - `npm ci && npm run test:e2e` : application web dans Chromium (ordinateur + téléphone), données fictives
+    `tests/e2e/donnees/expos.json`, horloge figée au 2026-12-10 10:00 Paris. En session cloud, Chromium est
+    préinstallé : ne pas lancer `playwright install` (`@playwright/test` est épinglé sur la version présente).
+- Si le format de `site/data/expos.json` change : mettre à jour `tests/test_chaine.py` **et** les données
+  fictives de l'application.
 
 ## Enseignements de l'exploration des données
 

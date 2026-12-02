@@ -1,0 +1,239 @@
+// Parcours de l'application web avec des données de test fixes (tests/e2e/donnees/expos.json)
+// et une horloge figée au jeudi 10 décembre 2026, 10 h (heure de Paris).
+const { test, expect } = require("@playwright/test");
+const path = require("path");
+
+const DONNEES = path.join(__dirname, "donnees", "expos.json");
+const MAINTENANT = new Date("2026-12-10T10:00:00+01:00");
+
+async function ouvrir(page, { erreurDonnees = false } = {}) {
+  await page.clock.setFixedTime(MAINTENANT);
+  await page.route("**/data/expos.json*", (route) =>
+    erreurDonnees ? route.fulfill({ status: 500, body: "" }) : route.fulfill({ path: DONNEES }));
+  // Pas d'appel au fond de carte OpenStreetMap pendant les tests.
+  await page.route("https://tile.openstreetmap.org/**", (route) => route.abort());
+  await page.goto("/");
+}
+
+const resume = (page) => page.locator("#resume");
+const cartes = (page) => page.locator("#vue-liste .carte");
+const carteNommee = (page, titre) => cartes(page).filter({ has: page.getByRole("heading", { name: titre }) });
+const onglet = (page, nom) => page.locator(`.onglets button[data-onglet="${nom}"]`);
+const puce = (page, texte) => page.locator("#puces .puce", { hasText: texte });
+
+test.describe("Onglet Expos", () => {
+  test("affiche les expositions en cours, triées par date de fermeture", async ({ page }) => {
+    await ouvrir(page);
+    await expect(page.locator("#maj")).toHaveText("Mis à jour jeu. 10 déc. à 06h30");
+    await expect(resume(page)).toHaveText("4 expositions");
+    await expect(cartes(page).locator("h2")).toHaveText([
+      "Monet, les Nymphéas", "Voyage immersif", "Kandinsky en temps réel", "Photographies du Nord",
+    ]);
+    // Ni l'exposition terminée, ni la conférence (masquée par défaut), ni les ateliers enfants.
+    await expect(page.getByText("Exposition terminée")).toHaveCount(0);
+    await expect(page.getByText("Conférence sur Monet")).toHaveCount(0);
+  });
+
+  test("indique l'état de chaque exposition et ses badges", async ({ page }) => {
+    await ouvrir(page);
+    const monet = carteNommee(page, "Monet, les Nymphéas");
+    await expect(monet.locator(".statut")).toHaveText("Ouvert maintenant jusqu'à 18h00");
+    await expect(monet.locator(".badges")).toContainText("Ferme dans 5 j");
+    await expect(monet.locator(".lieu")).toHaveText("Musée de l'Orangerie · 1er");
+
+    const pompidou = carteNommee(page, "Kandinsky en temps réel");
+    await expect(pompidou.locator(".statut")).toHaveText("Créneau le sam. 12 déc.");
+    await expect(pompidou.locator(".badges")).toContainText("Créneaux en temps réel");
+    await expect(pompidou.locator(".badges")).toContainText("Réservation obligatoire");
+
+    await expect(carteNommee(page, "Photographies du Nord").locator(".badges")).toContainText("Gratuit");
+  });
+
+  test("recherche sans tenir compte des accents", async ({ page }) => {
+    await ouvrir(page);
+    await page.locator("#q").fill("nympheas");
+    await expect(resume(page)).toHaveText("1 exposition");
+    await expect(cartes(page).locator("h2")).toHaveText(["Monet, les Nymphéas"]);
+    await page.locator("#q").fill("aucune expo ne s'appelle ainsi");
+    await expect(page.locator("#vide")).toBeVisible();
+  });
+
+  const PUCES = [
+    ["Aujourd'hui", ["Monet, les Nymphéas"]],
+    ["Dans 48 h", ["Monet, les Nymphéas", "Kandinsky en temps réel", "Photographies du Nord"]],
+    ["Gratuit", ["Photographies du Nord"]],
+    ["Ferme bientôt", ["Monet, les Nymphéas"]],
+    ["Créneaux libres", ["Kandinsky en temps réel"]],
+    ["Adapté aux enfants", ["Voyage immersif"]],
+  ];
+  for (const [nom, attendus] of PUCES) {
+    test(`filtre rapide « ${nom} »`, async ({ page }) => {
+      await ouvrir(page);
+      await puce(page, nom).click();
+      await expect(puce(page, nom)).toHaveClass(/\bon\b/);
+      await expect(cartes(page).locator("h2")).toHaveText(attendus);
+      await puce(page, nom).click(); // second appui : filtre retiré
+      await expect(resume(page)).toHaveText("4 expositions");
+    });
+  }
+
+  test("« Rencontres et visites guidées » ajoute les événements", async ({ page }) => {
+    await ouvrir(page);
+    await puce(page, "Rencontres").click();
+    await expect(resume(page)).toHaveText("5 fiches");
+    await expect(carteNommee(page, "Conférence sur Monet")).toBeVisible();
+  });
+
+  test("filtres avancés : arrondissement, thème, tri, puis « Tout effacer »", async ({ page }) => {
+    await ouvrir(page);
+    await page.locator("#btn-filtres").click();
+    await expect(page.locator("#filtres")).toBeVisible();
+    await page.locator("#f-arr").selectOption({ label: "Paris 4e" });
+    await expect(cartes(page).locator("h2")).toHaveText(["Kandinsky en temps réel", "Photographies du Nord"]);
+    await expect(page.locator("#nb-filtres")).toHaveText("1");
+    await page.locator("#f-theme").selectOption("Photo");
+    await expect(cartes(page).locator("h2")).toHaveText(["Photographies du Nord"]);
+    await page.locator("#reinit").click();
+    await page.locator("#f-tri").selectOption("az");
+    await expect(cartes(page).locator("h2")).toHaveText([
+      "Kandinsky en temps réel", "Monet, les Nymphéas", "Photographies du Nord", "Voyage immersif",
+    ]);
+    await expect(page.locator("#nb-filtres")).toBeHidden();
+  });
+
+  test("les filtres sont mémorisés après rechargement", async ({ page }) => {
+    await ouvrir(page);
+    await puce(page, "Gratuit").click();
+    await expect(resume(page)).toHaveText("1 exposition");
+    await page.reload();
+    await expect(resume(page)).toHaveText("1 exposition");
+    await expect(puce(page, "Gratuit")).toHaveClass(/\bon\b/);
+  });
+});
+
+test.describe("Fiche détaillée", () => {
+  test("montre créneaux, prix et lien de réservation, puis se ferme", async ({ page }) => {
+    await ouvrir(page);
+    await carteNommee(page, "Kandinsky en temps réel").locator("h2").click();
+    const fiche = page.locator("#fiche");
+    await expect(fiche).toBeVisible();
+    await expect(fiche.getByRole("heading", { name: "Kandinsky en temps réel" })).toBeVisible();
+    await expect(fiche.getByRole("link", { name: "Réserver" })).toHaveAttribute("href", "https://exemple.test/pompidou");
+    const creneaux = fiche.locator(".liste-creneaux li");
+    await expect(creneaux).toHaveCount(2);
+    await expect(creneaux.nth(0)).toContainText("jeu. 10 déc.");
+    await expect(creneaux.nth(0)).toContainText("Complet");
+    await expect(creneaux.nth(1)).toContainText("sam. 12 déc. · 6 séances");
+    await expect(creneaux.nth(1)).toContainText("Disponible");
+    await expect(fiche).toContainText("Disponibilités relevées ce matin sur la billetterie officielle.");
+    await fiche.getByRole("button", { name: "Fermer" }).click();
+    await expect(fiche).toBeHidden();
+  });
+
+  test("affiche les horaires et l'itinéraire", async ({ page }) => {
+    await ouvrir(page);
+    await carteNommee(page, "Monet, les Nymphéas").locator("h2").click();
+    const fiche = page.locator("#fiche");
+    await expect(fiche).toContainText("Prochaines ouvertures");
+    await expect(fiche).toContainText("09h00–18h00");
+    await expect(fiche).toContainText("Plein tarif : 12,50 €");
+    await expect(fiche.getByRole("link", { name: "Itinéraire" })).toHaveAttribute("href", /google\.com\/maps\/dir/);
+  });
+});
+
+test.describe("Favoris", () => {
+  test("ajout depuis une carte, liste Favoris, conservation après rechargement, retrait", async ({ page }) => {
+    await ouvrir(page);
+    await onglet(page, "favoris").click();
+    await expect(resume(page)).toContainText("0 favori");
+
+    await onglet(page, "expos").click();
+    const bouton = carteNommee(page, "Photographies du Nord").getByRole("button", { name: "Favori" });
+    await bouton.click();
+    await expect(bouton).toHaveAttribute("aria-pressed", "true");
+
+    await onglet(page, "favoris").click();
+    await expect(resume(page)).toHaveText("1 favori");
+    await expect(cartes(page).locator("h2")).toHaveText(["Photographies du Nord"]);
+
+    await page.reload();
+    await expect(resume(page)).toHaveText("1 favori");
+
+    // « À voir » depuis la fiche, puis retrait du favori.
+    await cartes(page).locator("h2").click();
+    await page.locator("#fiche").getByRole("button", { name: /Marquer « à voir »/ }).click();
+    await expect(page.locator("#fiche").getByRole("button", { name: /À voir/ })).toBeVisible();
+    await page.locator("#fiche").getByRole("button", { name: /♥ Favori/ }).click();
+    await page.locator("#fiche").getByRole("button", { name: "Fermer" }).click();
+    await expect(resume(page)).toHaveText("1 favori"); // reste dans la liste grâce à « à voir »
+  });
+});
+
+test.describe("Onglet Enfants", () => {
+  test("liste les activités et filtre par âge", async ({ page }) => {
+    await ouvrir(page);
+    await onglet(page, "enfants").click();
+    await expect(resume(page)).toHaveText("3 activités");
+    await expect(cartes(page).locator("h2")).toHaveText(["Voyage immersif", "Atelier modelage", "Éveil des tout-petits"]);
+    await expect(carteNommee(page, "Atelier modelage").locator(".badges")).toContainText("Dès 6 ans");
+    // Les puces propres à l'onglet Expos sont masquées.
+    await expect(puce(page, "Adapté aux enfants")).toBeHidden();
+
+    await page.locator("#btn-filtres").click();
+    await page.locator("#f-age").selectOption({ label: "3 ans" });
+    await expect(cartes(page).locator("h2")).toHaveText(["Voyage immersif", "Éveil des tout-petits"]);
+  });
+});
+
+test.describe("Onglet Agenda", () => {
+  test("regroupe par jour créneaux, ouvertures et derniers jours", async ({ page }) => {
+    await ouvrir(page);
+    await onglet(page, "agenda").click();
+    const agenda = page.locator("#vue-agenda");
+    await expect(agenda.locator("h3").first()).toHaveText("Aujourd'hui");
+    const jour = (titre) => agenda.locator(`h3:text-is("${titre}") + ul`);
+    await expect(jour("Aujourd'hui")).toContainText("Kandinsky en temps réel");
+    await expect(jour("Aujourd'hui")).toContainText("Complet");
+    await expect(jour("samedi 12 déc.")).toContainText("Disponible");
+    await expect(jour("samedi 12 déc.")).toContainText("Conférence sur Monet");
+    await expect(jour("dimanche 13 déc.")).toContainText("14h00");
+    await expect(jour("dimanche 13 déc.")).toContainText("Voir billetterie");
+    await expect(jour("mardi 15 déc.").locator("li", { hasText: "Monet, les Nymphéas" })).toContainText("Dernier jour");
+
+    await agenda.locator("li", { hasText: "Atelier modelage" }).click();
+    await expect(page.locator("#fiche").getByRole("heading", { name: "Atelier modelage" })).toBeVisible();
+  });
+});
+
+test.describe("Onglet Carte", () => {
+  test("regroupe les fiches par lieu et ouvre une fiche depuis une bulle", async ({ page }) => {
+    await ouvrir(page);
+    await onglet(page, "carte").click();
+    await expect(resume(page)).toHaveText("6 lieux · 7 fiches");
+    const marqueurs = page.locator(".marqueur");
+    await expect(marqueurs).toHaveCount(6);
+    const orangerie = marqueurs.filter({ hasText: "2" });
+    await expect(orangerie).toHaveCount(1);
+    await orangerie.click();
+    const bulle = page.locator(".leaflet-popup");
+    await expect(bulle).toContainText("Musée de l'Orangerie");
+    await bulle.getByRole("link", { name: "Conférence sur Monet" }).click();
+    await expect(page.locator("#fiche").getByRole("heading", { name: "Conférence sur Monet" })).toBeVisible();
+  });
+});
+
+test("message clair si les données ne se chargent pas", async ({ page }) => {
+  await ouvrir(page, { erreurDonnees: true });
+  await expect(resume(page)).toHaveText("Impossible de charger les données. Vérifiez la connexion puis rechargez la page.");
+});
+
+test("aucune erreur JavaScript pendant un tour des onglets", async ({ page }) => {
+  const erreurs = [];
+  page.on("pageerror", (e) => erreurs.push(e.message));
+  await ouvrir(page);
+  for (const nom of ["enfants", "carte", "agenda", "favoris", "expos"]) {
+    await onglet(page, nom).click();
+    await expect(onglet(page, nom)).toHaveClass(/actif/);
+  }
+  expect(erreurs).toEqual([]);
+});

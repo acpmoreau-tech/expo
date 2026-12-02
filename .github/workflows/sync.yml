@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: write
+  checks: write # pour publier le résultat des tests sur le commit de données
 
 concurrency:
   group: expo-sync
@@ -29,11 +30,45 @@ jobs:
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
           ALERT_TO: ${{ secrets.ALERT_TO }}
         run: python -m expo_sync
-      - name: Enregistrer l'état de synchronisation et les données de l'application web
+      # main n'accepte que des commits dont le contrôle « Tests de bout en bout » est vert (règle du dépôt).
+      # Le commit de données est donc d'abord envoyé sur une branche de passage, testé, puis publié sur main.
+      - name: Préparer le commit de données
+        id: commit
         if: success() || failure()
         run: |
           git config user.name "expo-sync[bot]"
           git config user.email "expo-sync@users.noreply.github.com"
           git add data/etat.json site/data/expos.json
-          git diff --cached --quiet || git commit -m "Synchro du $(date +%F)"
-          git push
+          if git diff --cached --quiet; then echo "change=non" >> "$GITHUB_OUTPUT"; exit 0; fi
+          git commit -m "Synchro du $(date +%F)"
+          git push --force origin HEAD:refs/heads/robot/synchro-donnees
+          echo "change=oui" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        if: (success() || failure()) && steps.commit.outputs.change == 'oui'
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Tests de bout en bout sur le commit de données
+        id: tests
+        if: (success() || failure()) && steps.commit.outputs.change == 'oui'
+        run: |
+          python -m unittest discover -s tests -t .
+          npm ci
+          npx playwright install --with-deps chromium
+          npx playwright test
+      - name: Publier les données sur main
+        if: (success() || failure()) && steps.commit.outputs.change == 'oui'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ steps.commit.outputs.sha }}
+          RESULTAT: ${{ steps.tests.outcome }}
+        run: |
+          if [ "$RESULTAT" = "success" ]; then conclusion=success; else conclusion=failure; fi
+          gh api "repos/${GITHUB_REPOSITORY}/check-runs" -X POST \
+            -f name="Tests de bout en bout" -f head_sha="$SHA" -f status=completed -f conclusion="$conclusion" \
+            -f "output[title]=Tests de la synchro quotidienne : $conclusion" \
+            -f "output[summary]=Tests lancés par le workflow de synchro sur le commit de données."
+          git push origin --delete robot/synchro-donnees || true
+          if [ "$conclusion" != "success" ]; then echo "Tests en échec : données non publiées sur main."; exit 1; fi
+          git push origin "$SHA:refs/heads/main"

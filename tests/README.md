@@ -1,0 +1,37 @@
+# Tests de bout en bout
+
+Deux suites, lancées automatiquement par GitHub (`.github/workflows/tests.yml`) sur chaque demande de
+fusion et chaque envoi sur `main`. Une demande de fusion ne peut pas être fusionnée si elles échouent.
+La synchro quotidienne (`.github/workflows/sync.yml`) lance aussi les deux suites sur son commit de données
+avant de le publier sur `main`.
+
+| Suite | Fichier | Ce qui est vérifié |
+|---|---|---|
+| Collecte quotidienne | `tests/test_chaine.py` | `python -m expo_sync` de bout en bout avec des sources simulées (open data, SecuTix, API Notion en mémoire, e-mail) : export de l'application web, écritures Notion (sans jamais toucher Favori / À voir / Note perso), archivage, alertes, pannes de source. |
+| Application web | `tests/e2e/application.spec.js` | L'application (`site/`) dans Chromium, format ordinateur et téléphone, avec des données fictives (`tests/e2e/donnees/expos.json`) et une horloge figée au jeudi 10 décembre 2026 à 10 h : onglets, filtres, recherche, fiche, favoris, agenda, carte, erreur de chargement. |
+
+Aucun test n'appelle les vraies sources ni Notion : pas de secret nécessaire.
+
+## Lancer les tests sur un ordinateur
+
+```bash
+python -m unittest discover -s tests -t . -v
+```
+
+```bash
+npm ci
+```
+
+```bash
+npx playwright install chromium
+```
+
+```bash
+npm run test:e2e
+```
+
+## Règle
+
+Toute modification du code (`expo_sync/`, `site/`, `config/`) commence par la mise à jour ou l'ajout des
+tests qui décrivent le comportement voulu. Si le format de `site/data/expos.json` change, mettre à jour à la
+fois `tests/test_chaine.py` et `tests/e2e/donnees/expos.json`.
