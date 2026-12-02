@@ -1,0 +1,20 @@
+{
+  "_commentaire": "Billetteries SecuTix lues pour les créneaux réels. Chaque boutique est parcourue via sa page catalogue ; seuls les produits à créneaux (timeslotpass) sont retenus. 'actif: false' désactive une boutique sans la supprimer.",
+  "secutix": [
+    {
+      "nom": "Centre Pompidou",
+      "base": "https://billetterie.centrepompidou.fr",
+      "catalogue": "/list/otherProducts?lang=fr",
+      "lieu": "Centre Pompidou",
+      "actif": true
+    },
+    {
+      "nom": "Paris Musées",
+      "base": "https://www.billetterie-parismusees.paris.fr",
+      "catalogue": "/list/otherProducts?lang=fr",
+      "lieu": "Paris Musées",
+      "actif": false,
+      "_note": "Passe par une file d'attente SecuTix (peak34-2.secutix.com) : à valider depuis GitHub Actions avant activation."
+    }
+  ]
+}
