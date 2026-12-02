@@ -75,8 +75,9 @@ jours ou semaines). Une **section enfants** liste les ateliers et visites pour e
 - Onglets Expos / Enfants / Carte / Agenda / Favoris ; filtres mémorisés dans `localStorage`.
 - Favoris et « à voir » stockés dans le navigateur (par appareil) — **pas synchronisés avec Notion** ; les alertes
   e-mail utilisent toujours les favoris Notion. Piste : fonction Cloudflare Pages côté serveur écrivant dans Notion.
-- Déploiement prévu : Cloudflare Pages relié au dépôt (dossier de sortie `site`, aucune commande de build),
-  branche de production = `main` ; le commit quotidien du workflow redéploie le site.
+- Déploiement : projet Cloudflare **Workers** « expo » (assets statiques, créé par l'utilisateur via Workers & Pages)
+  relié au dépôt ; commande de déploiement `npx wrangler deploy`, config `wrangler.jsonc` (assets = `./site`).
+  Branche de production = `main` ; le commit quotidien du workflow redéploie le site.
   Protection : Cloudflare Access (code par e-mail ; Google possible ensuite).
 
 ### Automatisation

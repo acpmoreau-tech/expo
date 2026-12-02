@@ -3,3 +3,5 @@ __pycache__/
 data/apercu.json
 .env
 expo-code-sauvegarde.zip
+.wrangler/
+node_modules/

@@ -1,0 +1,9 @@
+// Configuration Cloudflare : publie le dossier site/ (application web statique).
+// Utilisée par la commande de déploiement « npx wrangler deploy » du projet Cloudflare « expo ».
+{
+  "name": "expo",
+  "compatibility_date": "2025-09-01",
+  "assets": {
+    "directory": "./site"
+  }
+}
