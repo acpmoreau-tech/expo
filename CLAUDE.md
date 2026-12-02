@@ -38,8 +38,8 @@ jours ou semaines). Une **section enfants** liste les ateliers et visites pour e
    - socle **open data Ville de Paris « Que faire à Paris ? »** (API OpenDataSoft, sans clé) ;
    - **créneaux réels** lus sur les billetteries accessibles (SecuTix d'abord) ;
    - **repli** : lien « Réserver » + mention réservation obligatoire/conseillée pour les lieux protégés.
-2. **Interface V1 : Notion** (fait). **Étape suivante : application web** (nouvelle conversation).
-3. **Hébergement web : Cloudflare** gratuit (Pages + Access avec connexion Google, ≤ 50 utilisateurs gratuits).
+2. **Interfaces** : Notion (V1, gardé comme espace de pilotage) puis **application web** (`site/`, 2026-12-02).
+3. **Hébergement web : Cloudflare** gratuit (Workers avec assets statiques + Access, ≤ 50 utilisateurs gratuits).
 4. **Alertes : e-mail** (Gmail SMTP, mot de passe d'application) pour commencer ; ntfy / Telegram possibles plus tard.
 
 ## Ce qui existe (état au 2026-12-02)
@@ -74,11 +74,16 @@ jours ou semaines). Une **section enfants** liste les ateliers et visites pour e
   `_headers` (noindex, pas de cache sur `data/`).
 - Onglets Expos / Enfants / Carte / Agenda / Favoris ; filtres mémorisés dans `localStorage`.
 - Favoris et « à voir » stockés dans le navigateur (par appareil) — **pas synchronisés avec Notion** ; les alertes
-  e-mail utilisent toujours les favoris Notion. Piste : fonction Cloudflare Pages côté serveur écrivant dans Notion.
+  e-mail utilisent toujours les favoris Notion. Piste : code serveur dans le Worker Cloudflare (jeton Notion en secret Cloudflare) écrivant dans Notion.
 - Déploiement : projet Cloudflare **Workers** « expo » (assets statiques, créé par l'utilisateur via Workers & Pages)
   relié au dépôt ; commande de déploiement `npx wrangler deploy`, config `wrangler.jsonc` (assets = `./site`).
   Branche de production = `main` ; le commit quotidien du workflow redéploie le site.
   Protection : Cloudflare Access (code par e-mail ; Google possible ensuite).
+- État au 2026-12-02 : premier déploiement lancé sur `main` (synchro manuelle réussie à 10:02 UTC) ; adresse
+  `expo.<compte>.workers.dev` (à noter ici quand l'utilisateur la donne) ; **Access pas encore activé**.
+  Enseignements : « Retry build » rejoue le build sur sa branche d'origine — pour redéployer après un
+  changement de réglage, il faut un nouveau commit sur `main` (ex. lancer le workflow à la main). Pas d'accès
+  réseau à `*.workers.dev` depuis l'environnement Claude Code : demander des captures à l'utilisateur.
 
 ### Automatisation
 
@@ -122,7 +127,7 @@ jours ou semaines). Une **section enfants** liste les ateliers et visites pour e
 
 - Application web statique installable (PWA) : vues cartes, carte OpenStreetMap (Leaflet), calendrier,
   section enfants, filtres combinés, « disponible dans X h ».
-- Hébergement Cloudflare Pages (déploiement depuis ce dépôt) + Cloudflare Access (connexion Google, liste
+- Hébergement Cloudflare (déploiement depuis ce dépôt ; finalement un Worker à assets statiques, pas Pages) + Cloudflare Access (connexion Google, liste
   blanche d'e-mails). GitHub Pages exigerait un dépôt public sans vraie protection.
 - Source de données : faire produire par `expo_sync` un export JSON (ex. `data/expos.json`, `data/creneaux.json`)
   lu par l'application, plutôt que d'appeler Notion depuis le navigateur (le jeton Notion ne doit jamais être
