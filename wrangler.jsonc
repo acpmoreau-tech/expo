@@ -1,9 +1,11 @@
 // Configuration Cloudflare : publie le dossier site/ (application web statique).
 // Utilisée par la commande de déploiement « npx wrangler deploy » du projet Cloudflare « expo ».
+// Le bloc « previews » (vide) est exigé par « wrangler preview », que Cloudflare lance pour les autres branches.
 {
   "name": "expo",
   "compatibility_date": "2025-09-01",
   "assets": {
     "directory": "./site"
-  }
+  },
+  "previews": {}
 }
