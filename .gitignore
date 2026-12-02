@@ -5,3 +5,5 @@ data/apercu.json
 expo-code-sauvegarde.zip
 .wrangler/
 node_modules/
+test-results/
+playwright-report/

@@ -1,0 +1,11 @@
+{
+  "name": "expo-paris",
+  "private": true,
+  "description": "Tests de bout en bout de l'application web Expos Paris (Playwright).",
+  "scripts": {
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
+  }
+}

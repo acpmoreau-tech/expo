@@ -1,0 +1,43 @@
+{
+  "genere": "2026-12-10T06:30",
+  "items": [
+    {"id": "t:monet", "titre": "Monet, les Nymphéas", "type": "Exposition", "lieu": "Musée de l'Orangerie",
+     "debut": "2026-09-01", "fin": "2026-12-15", "themes": ["Peinture"], "prix": "Payant",
+     "prixDetail": "Plein tarif : 12,50 €", "reservation": "Conseillée",
+     "lienResa": "https://exemple.test/reserver-monet", "page": "https://exemple.test/monet",
+     "arrondissement": "75001", "adresse": "Jardin des Tuileries, 75001, Paris", "lat": 48.8638, "lon": 2.3226,
+     "description": "Les grands panneaux des Nymphéas.",
+     "ouvertures": [["2026-12-10T09:00", "2026-12-10T18:00"], ["2026-12-11T09:00", "2026-12-11T18:00"]]},
+    {"id": "t:photo", "titre": "Photographies du Nord", "type": "Exposition", "lieu": "Maison européenne de la photographie",
+     "debut": "2026-11-01", "fin": "2027-03-01", "themes": ["Photo"], "prix": "Gratuit",
+     "arrondissement": "75004", "lat": 48.8551, "lon": 2.3590,
+     "ouvertures": [["2026-12-11T10:00", "2026-12-11T18:00"]]},
+    {"id": "t:pompidou", "titre": "Kandinsky en temps réel", "type": "Exposition", "lieu": "Centre Pompidou",
+     "debut": "2026-12-10", "fin": "2027-02-01", "themes": ["Art contemporain"], "reservation": "Obligatoire",
+     "lienResa": "https://exemple.test/pompidou", "page": "https://exemple.test/pompidou",
+     "arrondissement": "75004", "lat": 48.8607, "lon": 2.3522, "tempsReel": true},
+    {"id": "t:immersif", "titre": "Voyage immersif", "type": "Exposition", "lieu": "Grand Palais Immersif",
+     "debut": "2026-10-01", "fin": "2027-01-20", "themes": ["Immersif"], "prix": "Payant", "enfants": true,
+     "arrondissement": "75012", "lat": 48.8466, "lon": 2.3700,
+     "ouvertures": [["2026-12-13T10:00", "2026-12-13T19:00"]]},
+    {"id": "t:conference", "titre": "Conférence sur Monet", "type": "Événement", "lieu": "Musée de l'Orangerie",
+     "debut": "2026-12-12", "fin": "2026-12-12", "themes": ["Peinture"], "arrondissement": "75001",
+     "lat": 48.8638, "lon": 2.3226, "ouvertures": [["2026-12-12T18:00", "2026-12-12T19:30"]]},
+    {"id": "t:atelier", "titre": "Atelier modelage", "type": "Atelier enfants", "lieu": "Musée Bourdelle",
+     "debut": "2026-09-30", "fin": "2027-01-31", "themes": ["Sculpture"], "prix": "Payant", "enfants": true,
+     "ageMin": 6, "public": "À partir de 6 ans.", "arrondissement": "75015", "lat": 48.8430, "lon": 2.3186,
+     "ouvertures": [["2026-12-13T14:00", "2026-12-13T15:30"]]},
+    {"id": "t:eveil", "titre": "Éveil des tout-petits", "type": "Visite enfants", "lieu": "Petit Palais",
+     "debut": "2026-09-30", "fin": "2027-06-30", "themes": ["Peinture"], "prix": "Gratuit", "enfants": true,
+     "ageMin": 1, "arrondissement": "75008", "lat": 48.8661, "lon": 2.3146,
+     "ouvertures": [["2026-12-16T10:30", "2026-12-16T11:15"]]},
+    {"id": "t:terminee", "titre": "Exposition terminée", "type": "Exposition", "lieu": "Musée Carnavalet",
+     "debut": "2026-06-01", "fin": "2026-12-01", "themes": ["Histoire"], "arrondissement": "75003"}
+  ],
+  "creneaux": [
+    {"item": "t:pompidou", "debut": "2026-12-10", "dispo": "Complet", "source": "SecuTix", "seances": 4},
+    {"item": "t:pompidou", "debut": "2026-12-12", "dispo": "Disponible", "source": "SecuTix", "seances": 6},
+    {"item": "t:atelier", "debut": "2026-12-13T14:00", "dispo": "Inconnue", "source": "Open data"}
+  ],
+  "erreurs": []
+}

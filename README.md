@@ -59,3 +59,6 @@ Tester en local : `python -m http.server -d site 8000` puis http://localhost:800
 ```bash
 python -m expo_sync --dry-run   # collecte seule, écrit data/apercu.json et site/data/expos.json
 ```
+
+Tests de bout en bout (collecte simulée + application web dans un navigateur) : voir `tests/README.md`.
+Ils tournent automatiquement sur chaque demande de fusion, qui ne peut être fusionnée que s'ils passent.
