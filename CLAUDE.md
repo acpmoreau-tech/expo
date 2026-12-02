@@ -60,8 +60,24 @@ jours ou semaines). Une **section enfants** liste les ateliers et visites pour e
   Archive les créneaux passés et les expositions terminées depuis > 7 jours (sauf favoris).
 - `alerts.py` : récapitulatif e-mail (favoris qui ferment à J-7 et J-1, créneaux libres sur favoris à 7 jours,
   nouveautés — sauf au tout premier passage, sources en erreur).
+- `export.py` : écrit `site/data/expos.json` (export compact pour l'application web, heures murales Paris
+  « AAAA-MM-JJTHH:MM », ouvertures et créneaux sur 60 jours). Requalifie en « Événement » les fiches
+  « Exposition » courtes (< 21 j et ≤ 4 dates : conférences, visites guidées…). N'écrase pas l'export si la
+  collecte est vide.
 - `__main__.py` : `python -m expo_sync` (synchro réelle) ou `python -m expo_sync --dry-run`
-  (collecte seule → `data/apercu.json`, ignoré par git).
+  (collecte seule → `data/apercu.json`, ignoré par git). Les deux écrivent l'export web.
+
+### Application web (`site/`, ajoutée le 2026-12-02)
+
+- Statique, sans build ni dépendance : `index.html`, `style.css`, `app.js` (JS natif), `sw.js` (hors connexion,
+  réseau d'abord), `manifest.webmanifest` + `icons/` (PWA installable), Leaflet 1.9.4 copié dans `vendor/leaflet/`,
+  `_headers` (noindex, pas de cache sur `data/`).
+- Onglets Expos / Enfants / Carte / Agenda / Favoris ; filtres mémorisés dans `localStorage`.
+- Favoris et « à voir » stockés dans le navigateur (par appareil) — **pas synchronisés avec Notion** ; les alertes
+  e-mail utilisent toujours les favoris Notion. Piste : fonction Cloudflare Pages côté serveur écrivant dans Notion.
+- Déploiement prévu : Cloudflare Pages relié au dépôt (dossier de sortie `site`, aucune commande de build),
+  branche de production = branche par défaut ; le commit quotidien du workflow redéploie le site.
+  Protection : Cloudflare Access (code par e-mail ; Google possible ensuite).
 
 ### Automatisation
 
@@ -101,9 +117,8 @@ jours ou semaines). Une **section enfants** liste les ateliers et visites pour e
 | Revendeurs (Tiqets, Fever…) | ❌ API réservées aux partenaires. |
 | Notes Google Places | ❌ compte de facturation requis (contraire au 0 €). |
 
-## Prochaine étape : application web (nouvelle conversation)
+## Application web : choix initiaux (validés le 2026-12-02, mis en œuvre dans `site/`)
 
-Pistes déjà évoquées, **à confirmer avec l'utilisateur** :
 - Application web statique installable (PWA) : vues cartes, carte OpenStreetMap (Leaflet), calendrier,
   section enfants, filtres combinés, « disponible dans X h ».
 - Hébergement Cloudflare Pages (déploiement depuis ce dépôt) + Cloudflare Access (connexion Google, liste

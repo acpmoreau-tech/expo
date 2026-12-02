@@ -29,10 +29,11 @@ jobs:
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
           ALERT_TO: ${{ secrets.ALERT_TO }}
         run: python -m expo_sync
-      - name: Enregistrer l'état de synchronisation
+      - name: Enregistrer l'état de synchronisation et les données de l'application web
+        if: success() || failure()
         run: |
           git config user.name "expo-sync[bot]"
           git config user.email "expo-sync@users.noreply.github.com"
-          git add data/etat.json
+          git add data/etat.json site/data/expos.json
           git diff --cached --quiet || git commit -m "Synchro du $(date +%F)"
           git push

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1f2948">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Expos Paris</title>
+  <link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials">
+  <link rel="icon" href="icons/favicon.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Expos Paris">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="entete">
+    <div class="entete-ligne">
+      <h1>Expos Paris</h1>
+      <span id="maj" class="maj"></span>
+    </div>
+    <div class="recherche">
+      <input id="q" type="search" placeholder="Rechercher une expo, un musée…" autocomplete="off" aria-label="Rechercher">
+      <button id="btn-filtres" class="btn-filtres" aria-expanded="false" aria-controls="filtres">
+        Filtres <span id="nb-filtres" class="pastille" hidden></span>
+      </button>
+    </div>
+    <div class="puces" id="puces">
+      <button class="puce" data-filtre="quand" data-valeur="aujourdhui">Aujourd'hui</button>
+      <button class="puce" data-filtre="quand" data-valeur="48h">Dans 48 h</button>
+      <button class="puce" data-filtre="gratuit">Gratuit</button>
+      <button class="puce" data-filtre="fermeBientot">Ferme bientôt</button>
+      <button class="puce" data-filtre="creneauxLibres">Créneaux libres</button>
+      <button class="puce" data-filtre="enfants" data-onglets="expos">Adapté aux enfants</button>
+      <button class="puce" data-filtre="evenements" data-onglets="expos">+ Rencontres et visites guidées</button>
+    </div>
+    <div id="filtres" class="filtres" hidden>
+      <label>Thème
+        <select id="f-theme"><option value="">Tous</option></select>
+      </label>
+      <label>Arrondissement
+        <select id="f-arr"><option value="">Tous</option></select>
+      </label>
+      <label>Âge de l'enfant
+        <select id="f-age"><option value="">Tous âges</option></select>
+      </label>
+      <label>Trier par
+        <select id="f-tri">
+          <option value="fin">Ferme bientôt d'abord</option>
+          <option value="prochain">Prochaine ouverture</option>
+          <option value="nouveau">Plus récentes</option>
+          <option value="az">Ordre alphabétique</option>
+        </select>
+      </label>
+      <button id="reinit" class="lien">Tout effacer</button>
+    </div>
+  </header>
+
+  <main>
+    <p id="resume" class="resume" aria-live="polite"></p>
+    <section id="vue-liste" class="grille"></section>
+    <section id="vue-carte" hidden><div id="carte"></div></section>
+    <section id="vue-agenda" class="agenda" hidden></section>
+    <p id="vide" class="vide" hidden>Aucun résultat avec ces filtres.</p>
+  </main>
+
+  <nav class="onglets" aria-label="Sections">
+    <button data-onglet="expos" class="actif"><span aria-hidden="true">🖼️</span>Expos</button>
+    <button data-onglet="enfants"><span aria-hidden="true">🧒</span>Enfants</button>
+    <button data-onglet="carte"><span aria-hidden="true">🗺️</span>Carte</button>
+    <button data-onglet="agenda"><span aria-hidden="true">📅</span>Agenda</button>
+    <button data-onglet="favoris"><span aria-hidden="true">♥</span>Favoris</button>
+  </nav>
+
+  <dialog id="fiche" class="fiche"></dialog>
+
+  <script src="vendor/leaflet/leaflet.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

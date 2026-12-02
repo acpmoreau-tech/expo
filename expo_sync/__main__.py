@@ -1,6 +1,7 @@
 """Point d'entrée : python -m expo_sync [--dry-run]
 
-Collecte les expositions et créneaux, met à jour Notion, puis envoie le récapitulatif par e-mail.
+Collecte les expositions et créneaux, écrit l'export de l'application web (site/data/expos.json),
+met à jour Notion, puis envoie le récapitulatif par e-mail.
 Variables d'environnement (secrets GitHub) :
   NOTION_TOKEN          jeton de l'intégration Notion (obligatoire hors --dry-run)
   NOTION_DB_EXPOS       ID de la base Expositions (valeur par défaut fournie)
@@ -18,11 +19,12 @@ from dataclasses import asdict
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from . import alerts, opendata, secutix
+from . import alerts, export, opendata, secutix
 from .model import PARIS
 
 ROOT = Path(__file__).resolve().parent.parent
 ETAT = ROOT / "data" / "etat.json"
+EXPORT_WEB = ROOT / "site" / "data" / "expos.json"
 DB_EXPOS = "42a1d4dc5222811680d0f1dc8a37b262"
 DB_CRENEAUX = "42a1d4dc522281e89a33d0662bd55cab"
 JOURS_ALERTE_FERMETURE = (7, 1)
@@ -54,6 +56,10 @@ def main() -> int:
     print(f"Collecte : {len(items)} expositions/activités, {len(slots)} créneaux, {len(erreurs)} erreur(s)")
     for e in erreurs:
         print(f"  ! {e}")
+
+    if items:  # on ne remplace pas les données de l'application par un export vide
+        taille = export.write(EXPORT_WEB, items, slots, erreurs)
+        print(f"Export application web : {EXPORT_WEB.relative_to(ROOT)} ({taille // 1024} Ko)")
 
     if args.dry_run:
         out = ROOT / "data" / "apercu.json"
