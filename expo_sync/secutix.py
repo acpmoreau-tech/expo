@@ -18,11 +18,12 @@ import json
 import re
 import time
 import urllib.parse
+from dataclasses import replace
 import urllib.robotparser
 from datetime import date, datetime, timedelta
 
 from . import http
-from .model import PARIS, Item, Slot, classer, completer_lieu, rattacher, strip_html
+from .model import PARIS, Item, Slot, classer, completer_lieu, fold, lieu_proche, rattacher, strip_html
 
 BROWSER_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36"
 JOURS_HORAIRES = 7  # détail heure par heure sur les 7 prochains jours
@@ -177,10 +178,12 @@ def collect(boutiques: list[dict], existants: list[Item] | None = None, pause: f
     today = aujourd_hui or datetime.now(PARIS).date()
     fin_detail = today + timedelta(days=JOURS_HORAIRES)
     items, slots, erreurs = [], [], []
+    deja: dict[tuple[str, str], Item] = {}  # même billet publié sous plusieurs numéros (une période chacun)
     for b in boutiques:
         if not b.get("actif"):
             continue
         base = b["base"].rstrip("/")
+        generaux: list[Item] = []  # billet unique donnant accès à toutes les expositions du lieu
         try:
             rp = _robots(base)
             catalogue = _get(base + b["catalogue"])
@@ -199,10 +202,19 @@ def collect(boutiques: list[dict], existants: list[Item] | None = None, pause: f
                     for s in jours:
                         s.item_id, s.id, s.lieu = fiche.id, s.id.replace(item.id, fiche.id), fiche.lieu
                     cible = fiche
+                elif (fold(item.titre), fold(item.lieu)) in deja:
+                    cible = deja[(fold(item.titre), fold(item.lieu))]
+                    for s in jours:
+                        s.item_id, s.id = cible.id, s.id.replace(item.id, cible.id)
+                    cible.debut = min(d for d in (cible.debut, item.debut) if d) if (cible.debut or item.debut) else None
+                    cible.fin = max(d for d in (cible.fin, item.fin) if d) if (cible.fin or item.fin) else None
                 else:
+                    deja[(fold(item.titre), fold(item.lieu))] = item
                     completer_lieu(item, existants)
                     items.append(item)
                     cible = item
+                if b.get("billet_general") and fold(b["billet_general"]) in fold(item.titre) and cible not in generaux:
+                    generaux.append(cible)
                 slots.extend(jours)
                 # Détail heure par heure : jour affiché par la page, puis les autres jours proches non complets.
                 lien = base + path
@@ -223,4 +235,22 @@ def collect(boutiques: list[dict], existants: list[Item] | None = None, pause: f
                         slots.extend(_slots_horaires(cible, jour, liste, lien))
         except RuntimeError as err:
             erreurs.append(f"{b['nom']} : {err}")
+        slots.extend(_partager_billet_general(generaux, slots, existants, today))
     return items, slots, erreurs
+
+
+def _partager_billet_general(generaux: list[Item], slots: list[Slot], existants: list[Item],
+                             today: date) -> list[Slot]:
+    """Les expositions du lieu sans billet propre reçoivent les créneaux du billet général
+    (ex. « Billet expositions » de la Bourse de Commerce, valable pour toutes ses expositions)."""
+    copies = []
+    for g in generaux:
+        siens = [s for s in slots if s.item_id == g.id]
+        for e in existants:
+            if (e is g or e.type != "Exposition" or e.creneaux_temps_reel or not lieu_proche(e.lieu, g.lieu)
+                    or (e.fin and e.fin < today)):
+                continue
+            e.creneaux_temps_reel = True
+            copies.extend(replace(s, id=s.id.replace(g.id, e.id, 1), item_id=e.id, lieu=e.lieu,
+                                  titre=s.titre.replace(g.titre, e.titre, 1)) for s in siens)
+    return copies

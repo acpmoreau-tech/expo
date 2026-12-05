@@ -58,6 +58,10 @@ jours ou semaines). Une **section enfants** liste les ateliers et visites pour e
   Redirection vers un autre serveur = file d'attente SecuTix (`peak34-2.secutix.com`, Paris Musées aux heures
   chargées) : jamais suivie, boutique ignorée pour la journée et signalée. Respecte robots.txt, 1 s entre requêtes.
   Boutiques dans `config/billetteries.json` (Pompidou, Paris Musées, Bourse de Commerce, Muséum, Musée de l'Homme).
+  Un même titre publié sous plusieurs `productId` (une période chacun) = une seule fiche. Option `billet_general`
+  (Bourse de Commerce, Musée de l'Homme) : les créneaux du billet unique sont recopiés sur les expositions
+  open data du même lieu qui n'ont pas de billet propre. Essai réel du 2026-12-05 (soir, Paris Musées en file
+  d'attente) : 6 min, 204 fiches, 2 323 créneaux.
 - `mad.py` (2026-12-05) : Musée des Arts Décoratifs. Catalogue `/catalogue-billetterie` → `/detail-activite/…`
   (`ACTIVITE_ID`, `CAISSE_ID`, balises og:) → services web publics `ws-dates-for-activite` et
   `ws-seances-for-date` (places exactes par horaire, 7 jours ; dates suivantes « Inconnue »).

@@ -1,5 +1,5 @@
 {
-  "_commentaire": "Billetteries lues chaque matin pour les créneaux réels. SecuTix : chaque boutique est parcourue via sa page catalogue ; seuls les produits à créneaux (timeslotpass) sont retenus, avec le détail heure par heure des 7 prochains jours. 'mad' : Musée des Arts Décoratifs (places exactes par horaire). 'grandpalais' : places restantes par jour, pour les fiches open data dont la page est sur grandpalais.fr. 'actif: false' désactive une source sans la supprimer.",
+  "_commentaire": "Billetteries lues chaque matin pour les créneaux réels. SecuTix : chaque boutique est parcourue via sa page catalogue ; seuls les produits à créneaux (timeslotpass) sont retenus, avec le détail heure par heure des 7 prochains jours. 'mad' : Musée des Arts Décoratifs (places exactes par horaire). 'grandpalais' : places restantes par jour, pour les fiches open data dont la page est sur grandpalais.fr. 'billet_general' : billet unique du lieu dont les créneaux valent pour toutes ses expositions sans billet propre. 'actif: false' désactive une source sans la supprimer.",
   "secutix": [
     {
       "nom": "Centre Pompidou",
@@ -21,7 +21,8 @@
       "base": "https://billetterie.pinaultcollection.com",
       "catalogue": "/list/otherProducts?lang=fr",
       "lieu": "Bourse de Commerce — Pinault Collection",
-      "actif": true
+      "actif": true,
+      "billet_general": "Billet expositions"
     },
     {
       "nom": "Muséum national d'Histoire naturelle",
@@ -35,7 +36,8 @@
       "base": "https://billetterie.museedelhomme.fr",
       "catalogue": "/list/otherProducts?lang=fr",
       "lieu": "Musée de l'Homme",
-      "actif": true
+      "actif": true,
+      "billet_general": "Billet Musée + Expositions"
     }
   ],
   "mad": {

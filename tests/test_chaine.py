@@ -81,6 +81,11 @@ def enregistrements_opendata() -> list[dict]:
             "access_type": "obligatoire",
             "access_link": f"{POMPIDOU}/selection/timeslotpass?productId=502&gtmStepTracking=true",
         },
+        {  # Exposition sans billet propre : le billet général du lieu (« billet_general ») lui donne ses créneaux
+            "id": "1009", "title": "Le surréalisme", "qfap_tags": "Expo;Peinture",
+            "address_name": "Centre Pompidou", "address_zipcode": "75004",
+            "date_start": _utc(_jour(-30)), "date_end": _utc(_jour(60)), "price_type": "payant",
+        },
         {  # Exposition du Musée des Arts Décoratifs : places restantes lues sur sa billetterie
             "id": "1007", "title": "Look ! 40 ans de mode au musée", "qfap_tags": "Expo;Mode",
             "address_name": "Musée des Arts décoratifs", "address_zipcode": "75001",
@@ -216,7 +221,7 @@ class ChaineComplete(unittest.TestCase):
                        "Grand Palais"]}), encoding="utf-8")
         (self.racine / "config" / "billetteries.json").write_text(json.dumps({"secutix": [
             {"nom": "Centre Pompidou", "base": POMPIDOU, "catalogue": "/list/otherProducts", "lieu": "Centre Pompidou",
-             "actif": True},
+             "actif": True, "billet_general": "Kandinsky"},
             {"nom": "Boutique désactivée", "base": "https://desactivee.test", "catalogue": "/x", "lieu": "?",
              "actif": False},
         ], "mad": {"nom": "Musée des Arts Décoratifs", "base": MAD, "catalogue": "/catalogue-billetterie",
@@ -254,11 +259,15 @@ class ChaineComplete(unittest.TestCase):
         if url == f"{POMPIDOU}/list/otherProducts":
             return (b'<a href="/selection/timeslotpass?productId=501">Kandinsky</a>'
                     b'<a href="/selection/timeslotpass?productId=502">Atelier</a>'
+                    b'<a href="/selection/timeslotpass?productId=503">Kandinsky (autre p\xc3\xa9riode)</a>'
                     b'<a href="/selection/timeslotpass?productId=999">Interdit par robots.txt</a>')
         if url == f"{POMPIDOU}/selection/timeslotpass?productId=501":
             return page_secutix().encode()
         if url == f"{POMPIDOU}/selection/timeslotpass?productId=501&date={_jour(4):%d.%m.%Y}":
             return page_secutix(selection=_jour(4), horaires=[("14:00", "limited")]).encode()
+        if url == f"{POMPIDOU}/selection/timeslotpass?productId=503":  # même billet, autre période
+            return page_secutix(jours=[(_jour(30), "GOOD")], selection=_jour(30),
+                                horaires=[("10:00", "available")]).encode()
         if url == f"{POMPIDOU}/selection/timeslotpass?productId=502":
             return page_secutix("Atelier famille", jours=[(_jour(1), "GOOD")], selection=_jour(1),
                                 horaires=[("15:00", "available")]).encode()
@@ -336,7 +345,7 @@ class ChaineComplete(unittest.TestCase):
         visite_mad = "mad:billetterie.test-mad.fr:732"
         # Le produit 502 et l'exposition « Look » du MAD sont rattachés aux fiches open data existantes.
         self.assertEqual(set(par_id), {"qfap:1001", "qfap:1002", "qfap:1003", "qfap:1006", "qfap:1007",
-                                       "qfap:1008", kandinsky, visite_mad})
+                                       "qfap:1008", "qfap:1009", kandinsky, visite_mad})
 
         expo = par_id["qfap:1001"]
         self.assertEqual(expo["titre"], "Les Nymphéas revisités")  # HTML retiré
@@ -356,7 +365,7 @@ class ChaineComplete(unittest.TestCase):
         self.assertTrue(k["tempsReel"])
         self.assertEqual(k["image"], "https://exemple.test/k.jpg")
         self.assertEqual(k["lieu"], "Centre Pompidou")
-        for rattachee in ("qfap:1006", "qfap:1007", "qfap:1008"):
+        for rattachee in ("qfap:1006", "qfap:1007", "qfap:1008", "qfap:1009"):
             self.assertTrue(par_id[rattachee].get("tempsReel"), rattachee)
         visite = par_id[visite_mad]
         self.assertEqual((visite["type"], visite["lieu"]), ("Événement", "Musée des Arts décoratifs"))
@@ -371,8 +380,14 @@ class ChaineComplete(unittest.TestCase):
         self.assertIn((kandinsky, f"{_jour(4)}T14:00", "Peu de places", None), creneaux)
         self.assertNotIn((kandinsky, _jour(4).isoformat(), "Peu de places", None), creneaux)
         self.assertIn((kandinsky, _jour(20).isoformat(), "Disponible", None), creneaux)  # au-delà de 7 jours
+        # Même billet publié sous un autre numéro (autre période) : une seule fiche, dates prolongées.
+        self.assertIn((kandinsky, _jour(30).isoformat(), "Disponible", None), creneaux)
         self.assertNotIn(_jour(-1).isoformat(), [c[1] for c in creneaux])
         self.assertIn(("qfap:1006", f"{_jour(1)}T15:00", "Disponible", None), creneaux)
+        # Billet général du lieu : mêmes créneaux pour l'exposition sans billet propre, pas pour l'atelier.
+        self.assertIn(("qfap:1009", f"{_jour(2)}T10:30", "Peu de places", None), creneaux)
+        self.assertIn(("qfap:1009", _jour(0).isoformat(), "Complet", None), creneaux)
+        self.assertNotIn(("qfap:1006", f"{_jour(2)}T10:30", "Peu de places", None), creneaux)
         # MAD : places exactes par horaire dans les 7 jours ; dates lointaines sans détail.
         self.assertEqual([c[1:] for c in creneaux if c[0] == "qfap:1007"], [
             (f"{_jour(1)}T11:00", "Disponible", 38), (f"{_jour(1)}T11:30", "Peu de places", 3),
@@ -407,10 +422,10 @@ class ChaineComplete(unittest.TestCase):
     def test_synchro_notion_complete_puis_idempotente(self):
         env = {"NOTION_TOKEN": "jeton-de-test", "GMAIL_USER": "moi@exemple.test", "GMAIL_APP_PASSWORD": "x"}
         sortie = self.lancer(env=env)
-        self.assertIn("Notion expositions : 8 créées", sortie)
+        self.assertIn("Notion expositions : 9 créées", sortie)
         expos = self.notion.actives(principal.DB_EXPOS)
         creneaux = self.notion.actives(principal.DB_CRENEAUX)
-        self.assertEqual(len(expos), 8)
+        self.assertEqual(len(expos), 9)
         # Notion reçoit le résumé par jour (14 jours) : ni le détail heure par heure, ni les jours lointains.
         ids_creneaux = {id_source(c) for c in creneaux}
         kandinsky = "secutix:billetterie.test-pompidou.fr:501"
@@ -425,14 +440,14 @@ class ChaineComplete(unittest.TestCase):
             self.assertEqual(c["properties"]["Exposition"]["relation"], [{"id": page_par_rid[rid_expo]}])
         self.assertNotIn(f"{_jour(-1):%Y%m%d}", " ".join(id_source(c) for c in creneaux))
         etat = json.loads((self.racine / "data" / "etat.json").read_text(encoding="utf-8"))
-        self.assertEqual(len(etat["expos"]), 8)
+        self.assertEqual(len(etat["expos"]), 9)
         # Premier passage : pas de liste de « nouveautés » envoyée par e-mail.
         self.assertFalse(any("Nouvelles" in texte for _, texte, _ in self.emails))
 
         # Deuxième passage identique : aucune écriture.
         self.notion.appels.clear()
         sortie = self.lancer(env=env)
-        self.assertIn("0 créées, 0 mises à jour, 8 inchangées", sortie)
+        self.assertIn("0 créées, 0 mises à jour, 9 inchangées", sortie)
         self.assertEqual([a for a in self.notion.appels if not a[1].endswith("/query")], [])
 
     def test_champs_personnels_jamais_modifies_et_alertes(self):
