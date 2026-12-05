@@ -1,5 +1,5 @@
 {
-  "_commentaire": "Billetteries SecuTix lues pour les créneaux réels. Chaque boutique est parcourue via sa page catalogue ; seuls les produits à créneaux (timeslotpass) sont retenus. 'actif: false' désactive une boutique sans la supprimer.",
+  "_commentaire": "Billetteries lues chaque matin pour les créneaux réels. SecuTix : chaque boutique est parcourue via sa page catalogue ; seuls les produits à créneaux (timeslotpass) sont retenus, avec le détail heure par heure des 7 prochains jours. 'mad' : Musée des Arts Décoratifs (places exactes par horaire). 'grandpalais' : places restantes par jour, pour les fiches open data dont la page est sur grandpalais.fr. 'actif: false' désactive une source sans la supprimer.",
   "secutix": [
     {
       "nom": "Centre Pompidou",
@@ -13,8 +13,41 @@
       "base": "https://www.billetterie-parismusees.paris.fr",
       "catalogue": "/list/otherProducts?lang=fr",
       "lieu": "Paris Musées",
-      "actif": false,
-      "_note": "Passe par une file d'attente SecuTix (peak34-2.secutix.com) : à valider depuis GitHub Actions avant activation."
+      "actif": true,
+      "_note": "File d'attente SecuTix (peak34-2.secutix.com) active aux heures chargées : la boutique est alors ignorée pour la journée et signalée. Lisible sans file le 2026-12-05 en fin d'après-midi."
+    },
+    {
+      "nom": "Bourse de Commerce",
+      "base": "https://billetterie.pinaultcollection.com",
+      "catalogue": "/list/otherProducts?lang=fr",
+      "lieu": "Bourse de Commerce — Pinault Collection",
+      "actif": true
+    },
+    {
+      "nom": "Muséum national d'Histoire naturelle",
+      "base": "https://billetterie.jardindesplantesdeparis.fr",
+      "catalogue": "/list/otherProducts?lang=fr",
+      "lieu": "Jardin des Plantes",
+      "actif": true
+    },
+    {
+      "nom": "Musée de l'Homme",
+      "base": "https://billetterie.museedelhomme.fr",
+      "catalogue": "/list/otherProducts?lang=fr",
+      "lieu": "Musée de l'Homme",
+      "actif": true
     }
-  ]
+  ],
+  "mad": {
+    "nom": "Musée des Arts Décoratifs",
+    "base": "https://billetterie.madparis.fr",
+    "catalogue": "/catalogue-billetterie",
+    "lieu": "Musée des Arts décoratifs",
+    "actif": true
+  },
+  "grandpalais": {
+    "nom": "Grand Palais",
+    "base": "https://www.grandpalais.fr",
+    "actif": true
+  }
 }

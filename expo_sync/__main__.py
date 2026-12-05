@@ -19,7 +19,7 @@ from dataclasses import asdict
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from . import alerts, export, opendata, secutix
+from . import alerts, export, grandpalais, mad, opendata, secutix
 from .model import PARIS
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -28,6 +28,7 @@ EXPORT_WEB = ROOT / "site" / "data" / "expos.json"
 DB_EXPOS = "42a1d4dc5222811680d0f1dc8a37b262"
 DB_CRENEAUX = "42a1d4dc522281e89a33d0662bd55cab"
 JOURS_ALERTE_FERMETURE = (7, 1)
+NOTION_JOURS_CRENEAUX = 14  # Notion reçoit le résumé par jour des 14 prochains jours
 
 
 def load_json(path: Path, default):
@@ -36,15 +37,19 @@ def load_json(path: Path, default):
 
 def collect():
     lieux = load_json(ROOT / "config" / "lieux.json", {})["lieux"]
-    boutiques = load_json(ROOT / "config" / "billetteries.json", {}).get("secutix", [])
+    billetteries = load_json(ROOT / "config" / "billetteries.json", {})
     erreurs = []
     try:
         items, slots = opendata.collect(lieux)
     except RuntimeError as err:
         items, slots = [], []
         erreurs.append(f"Open data Paris : {err}")
-    s_items, s_slots, s_err = secutix.collect(boutiques)
-    return items + s_items, slots + s_slots, erreurs + s_err
+    # Les billetteries rattachent leurs créneaux aux fiches open data quand elles les reconnaissent.
+    for source, config in ((secutix, billetteries.get("secutix", [])), (mad, billetteries.get("mad")),
+                           (grandpalais, billetteries.get("grandpalais"))):
+        s_items, s_slots, s_err = source.collect(config, items)
+        items, slots, erreurs = items + s_items, slots + s_slots, erreurs + s_err
+    return items, slots, erreurs
 
 
 def main() -> int:
@@ -94,7 +99,7 @@ def main() -> int:
     actifs = set()
     for s in slots:
         jour = s.debut.date() if isinstance(s.debut, datetime) else s.debut
-        if jour < today:
+        if not s.notion or not (today <= jour < today + timedelta(days=NOTION_JOURS_CRENEAUX)):
             continue
         expo = expos_idx.get(s.item_id)
         notion.upsert(db_creneaux, s.id, slot_properties(s, expo.page_id if expo else None),
@@ -134,7 +139,7 @@ def main() -> int:
                 fermetures.append((row.titre, row.lieu, jours, row.lien))
     semaine = today + timedelta(days=7)
     cren_fav = sorted(
-        (s for s in slots if s.item_id in favoris and s.disponibilite in ("Disponible", "Peu de places")
+        (s for s in slots if s.notion and s.item_id in favoris and s.disponibilite in ("Disponible", "Peu de places")
          and today <= (s.debut.date() if isinstance(s.debut, datetime) else s.debut) <= semaine),
         key=lambda s: str(s.debut))
     nouveaux = [] if premier_passage else [i for i in items if i.id in set(st_expos.crees)]

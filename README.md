@@ -12,12 +12,20 @@ Chaque matin, GitHub Actions (`.github/workflows/sync.yml`) lance `python -m exp
 
 1. lit l'open data de la Ville de Paris « Que faire à Paris ? » (expositions et activités enfants),
    filtré sur la liste blanche de lieux `config/lieux.json` ;
-2. lit les créneaux réels des billetteries SecuTix listées dans `config/billetteries.json` ;
+2. lit les créneaux réels des billetteries listées dans `config/billetteries.json` et les rattache aux
+   fiches open data qu'il reconnaît (même lien de réservation, ou même lieu et titre proche) :
+   - SecuTix (Centre Pompidou, Paris Musées, Bourse de Commerce, Muséum, Musée de l'Homme) : disponibilité
+     par jour, et heure par heure sur les 7 prochains jours ;
+   - Musée des Arts Décoratifs : places restantes exactes par horaire sur 7 jours ;
+   - Grand Palais : places restantes par jour ;
 3. met à jour les bases Notion (création, mise à jour si changement, archivage des créneaux passés
    et des expositions terminées depuis plus de 7 jours, sauf favoris) ;
 4. écrit `site/data/expos.json`, lu par l'application web (le workflow le commite, ce qui redéploie le site) ;
 5. envoie un récapitulatif par e-mail : favoris qui ferment dans 7 jours ou 1 jour, créneaux
    disponibles sur les favoris, nouveautés.
+
+Notion reçoit le résumé par jour des créneaux sur 14 jours ; le détail heure par heure et le nombre de
+places ne vont que dans l'application web.
 
 Les colonnes **Favori**, **À voir** et **Note perso** de Notion ne sont jamais modifiées par le script.
 `data/etat.json` mémorise l'empreinte de chaque ligne pour n'écrire dans Notion que ce qui change.

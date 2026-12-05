@@ -257,7 +257,7 @@ function afficherAgenda(liste, now) {
   for (const c of etat.donnees.creneaux) {
     const it = visibles.get(c.item);
     if (!it || (c.debut.length > 10 && c.debut < now)) continue;
-    ajouter(c.debut.slice(0, 10), { tri: c.debut.length > 10 ? fmtHeure(c.debut) : "00", it, quoi: c.debut.length > 10 ? fmtHeure(c.debut) : `${c.seances || ""} séance${c.seances > 1 ? "s" : ""}`, dispo: c.dispo });
+    ajouter(c.debut.slice(0, 10), { tri: c.debut.length > 10 ? fmtHeure(c.debut) : "00", it, quoi: c.debut.length > 10 ? fmtHeure(c.debut) : `${c.seances || ""} séance${c.seances > 1 ? "s" : ""}`, creneau: c });
   }
   for (const it of liste) {
     if (it.fin) ajouter(it.fin, { tri: "~", it, quoi: "Dernier jour", classe: "alerte" });
@@ -271,13 +271,19 @@ function afficherAgenda(liste, now) {
     html.push(`<h3>${titre}</h3><ul>${lignes.map((l) => `<li data-id="${esc(l.it.id)}" tabindex="0">
       <span class="quand ${l.classe || ""}">${esc(l.quand || l.quoi)}</span>
       <span class="quoi"><strong>${esc(l.it.titre)}</strong><br><small>${esc(l.it.lieu)}</small></span>
-      ${l.dispo ? `<span class="dispo ${classeDispo(l.dispo)}">${esc(l.dispo === "Inconnue" ? "Voir billetterie" : l.dispo)}</span>` : ""}
+      ${l.creneau ? `<span class="dispo ${classeDispo(l.creneau.dispo)}">${esc(libelleDispo(l.creneau, "Voir billetterie"))}</span>` : ""}
     </li>`).join("")}</ul>`);
   }
   $("#vue-agenda").innerHTML = html.join("") || `<p class="vide">Rien de prévu sur les ${nbJours} prochains jours avec ces filtres.</p>`;
   $("#resume").textContent = `Les ${nbJours} prochains jours : séances, créneaux, ouvertures et derniers jours`;
 }
 function classeDispo(d) { return { Disponible: "ok", "Peu de places": "moyen", Complet: "ko" }[d] || ""; }
+// « Disponible · 12 places » quand la billetterie donne le nombre de places restantes.
+function libelleDispo(c, inconnue) {
+  if (c.dispo === "Inconnue") return inconnue;
+  const places = c.places != null && c.dispo !== "Complet" ? ` · ${c.places} place${c.places > 1 ? "s" : ""}` : "";
+  return c.dispo + places;
+}
 
 /* ---------- Fiche détaillée ---------- */
 
@@ -311,7 +317,7 @@ function ouvrirFiche(id) {
       ${it.description ? `<p class="description">${esc(it.description).replace(/\n/g, "<br>")}</p>` : ""}
       ${creneaux.length ? `<h3>Créneaux</h3><ul class="liste-creneaux">${creneaux.map((c) => `<li>
           <span>${fmtJour(c.debut)}${c.debut.length > 10 ? " " + fmtHeure(c.debut) : c.seances ? ` · ${c.seances} séance${c.seances > 1 ? "s" : ""}` : ""}</span>
-          <span class="dispo ${classeDispo(c.dispo)}">${esc(c.dispo === "Inconnue" ? "À vérifier" : c.dispo)}</span></li>`).join("")}</ul>
+          <span class="dispo ${classeDispo(c.dispo)}">${esc(libelleDispo(c, "À vérifier"))}</span></li>`).join("")}</ul>
           <p class="note">${it.tempsReel ? "Disponibilités relevées ce matin sur la billetterie officielle." : "Séances de l'agenda officiel : disponibilité à vérifier sur la billetterie."}</p>` : ""}
       ${horaires.length ? `<h3>Prochaines ouvertures</h3><ul class="liste-creneaux">${horaires.map(([d, f]) => `<li><span>${fmtJour(d)}</span><span>${fmtHeure(d)}${f && f.slice(0, 10) === d.slice(0, 10) && f > d ? "–" + fmtHeure(f) : ""}</span></li>`).join("")}</ul>` : ""}
       ${it.prixDetail || it.prix ? `<h3>Prix</h3><p>${esc(it.prixDetail || it.prix)}</p>` : ""}

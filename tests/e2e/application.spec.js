@@ -42,7 +42,8 @@ test.describe("Onglet Expos", () => {
     await expect(monet.locator(".lieu")).toHaveText("Musée de l'Orangerie · 1er");
 
     const pompidou = carteNommee(page, "Kandinsky en temps réel");
-    await expect(pompidou.locator(".statut")).toHaveText("Créneau le sam. 12 déc.");
+    // Prochain horaire non complet relevé sur la billetterie (demain 14 h).
+    await expect(pompidou.locator(".statut")).toHaveText("Dans 28 h (ven. 11 déc. 14h00)");
     await expect(pompidou.locator(".badges")).toContainText("Créneaux en temps réel");
     await expect(pompidou.locator(".badges")).toContainText("Réservation obligatoire");
 
@@ -120,11 +121,17 @@ test.describe("Fiche détaillée", () => {
     await expect(fiche.getByRole("heading", { name: "Kandinsky en temps réel" })).toBeVisible();
     await expect(fiche.getByRole("link", { name: "Réserver" })).toHaveAttribute("href", "https://exemple.test/pompidou");
     const creneaux = fiche.locator(".liste-creneaux li");
-    await expect(creneaux).toHaveCount(2);
+    await expect(creneaux).toHaveCount(5);
     await expect(creneaux.nth(0)).toContainText("jeu. 10 déc.");
     await expect(creneaux.nth(0)).toContainText("Complet");
-    await expect(creneaux.nth(1)).toContainText("sam. 12 déc. · 6 séances");
-    await expect(creneaux.nth(1)).toContainText("Disponible");
+    // Horaires avec places restantes quand la billetterie les donne.
+    await expect(creneaux.nth(1)).toContainText("ven. 11 déc. 14h00");
+    await expect(creneaux.nth(1)).toContainText("Disponible · 12 places");
+    await expect(creneaux.nth(2)).toContainText("Peu de places · 1 place");
+    await expect(creneaux.nth(3)).toContainText("Complet");
+    await expect(creneaux.nth(3)).not.toContainText("place");
+    await expect(creneaux.nth(4)).toContainText("sam. 12 déc. · 6 séances");
+    await expect(creneaux.nth(4)).toContainText("Disponible");
     await expect(fiche).toContainText("Disponibilités relevées ce matin sur la billetterie officielle.");
     await fiche.getByRole("button", { name: "Fermer" }).click();
     await expect(fiche).toBeHidden();
@@ -194,6 +201,7 @@ test.describe("Onglet Agenda", () => {
     const jour = (titre) => agenda.locator(`h3:text-is("${titre}") + ul`);
     await expect(jour("Aujourd'hui")).toContainText("Kandinsky en temps réel");
     await expect(jour("Aujourd'hui")).toContainText("Complet");
+    await expect(jour("Demain").locator("li", { hasText: "14h00" })).toContainText("Disponible · 12 places");
     await expect(jour("samedi 12 déc.")).toContainText("Disponible");
     await expect(jour("samedi 12 déc.")).toContainText("Conférence sur Monet");
     await expect(jour("dimanche 13 déc.")).toContainText("14h00");
