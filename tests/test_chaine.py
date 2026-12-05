@@ -1,7 +1,8 @@
 """Test de bout en bout de la collecte quotidienne (`python -m expo_sync`).
 
 Toutes les sources sont simulées (aucun accès réseau) : open data « Que faire à Paris »,
-billetterie SecuTix, API Notion (en mémoire) et envoi d'e-mail. On lance le vrai point d'entrée
+billetteries SecuTix (créneaux par jour et heure par heure), Musée des Arts Décoratifs, Grand Palais,
+API Notion (en mémoire) et envoi d'e-mail. On lance le vrai point d'entrée
 et on vérifie l'export de l'application web, les écritures Notion et le récapitulatif e-mail.
 
 Lancement : python -m unittest discover -s tests -v
@@ -27,6 +28,9 @@ from expo_sync import alerts, http
 from expo_sync.model import PARIS
 
 POMPIDOU = "https://billetterie.test-pompidou.fr"
+FILE = "https://billetterie.test-file.fr"
+MAD = "https://billetterie.test-mad.fr"
+GP = "https://www.test-grandpalais.fr"
 NOTION_API = "https://api.notion.com/v1"
 CHAMPS_PERSO = {"Favori", "À voir", "Note perso"}
 
@@ -70,6 +74,31 @@ def enregistrements_opendata() -> list[dict]:
             "price_type": "payant", "access_type": "obligatoire",
             "occurrences": ";".join(_occ(_jour(i), "14:00", "15:30") for i in (2, 9, 45)),
         },
+        {  # Atelier dont le lien de réservation pointe vers un produit SecuTix : les créneaux réels s'y rattachent
+            "id": "1006", "title": "Atelier en famille au Centre Pompidou", "qfap_tags": "Enfants;Atelier",
+            "audience": "En famille, dès 5 ans", "address_name": "Centre Pompidou", "address_zipcode": "75004",
+            "date_start": _utc(_jour(-10)), "date_end": _utc(_jour(40)), "price_type": "payant",
+            "access_type": "obligatoire",
+            "access_link": f"{POMPIDOU}/selection/timeslotpass?productId=502&gtmStepTracking=true",
+        },
+        {  # Exposition sans billet propre : le billet général du lieu (« billet_general ») lui donne ses créneaux
+            "id": "1009", "title": "Le surréalisme", "qfap_tags": "Expo;Peinture",
+            "address_name": "Centre Pompidou", "address_zipcode": "75004",
+            "date_start": _utc(_jour(-30)), "date_end": _utc(_jour(60)), "price_type": "payant",
+        },
+        {  # Exposition du Musée des Arts Décoratifs : places restantes lues sur sa billetterie
+            "id": "1007", "title": "Look ! 40 ans de mode au musée", "qfap_tags": "Expo;Mode",
+            "address_name": "Musée des Arts décoratifs", "address_zipcode": "75001",
+            "lat_lon": {"lat": 48.8631, "lon": 2.3331},
+            "date_start": _utc(_jour(-30)), "date_end": _utc(_jour(90)), "price_type": "payant",
+            "access_type": "conseillée", "url": "https://madparis.test/look",
+        },
+        {  # Exposition du Grand Palais : places restantes par jour
+            "id": "1008", "title": "Cézanne et nous", "qfap_tags": "Expo;Peinture",
+            "address_name": "Grand Palais", "address_zipcode": "75008",
+            "date_start": _utc(_jour(-60)), "date_end": _utc(_jour(40)), "price_type": "payant",
+            "access_type": "conseillée", "url": f"{GP}/fr/programme/cezanne-et-nous",
+        },
         {  # Lieu hors liste blanche : ignoré
             "id": "1004", "title": "Expo d'une galerie inconnue", "qfap_tags": "Expo",
             "address_name": "Galerie du coin", "date_start": _utc(_jour(-5)), "date_end": _utc(_jour(30)),
@@ -81,16 +110,53 @@ def enregistrements_opendata() -> list[dict]:
     ]
 
 
-def page_secutix() -> str:
-    jours = [(_jour(-1), "GOOD"), (_jour(0), "SOLD_OUT"), (_jour(2), "GOOD"), (_jour(4), "LOW")]
-    cal = ",".join(f"{{performanceDate:'{d:%d.%m.%Y}', numPerformances:{n + 3}, availability:'{a}'}}"
-                   for n, (d, a) in enumerate(jours))
-    evenement = {"@type": "Event", "name": "Kandinsky", "location": {"name": "Centre Pompidou",
+def horaires_secutix(jour: date, horaires: list[tuple[str, str]]) -> str:
+    """Liste des créneaux d'une journée, comme sur une page SecuTix « timeslotpass »."""
+    lignes = "".join(
+        f'<li class="timeslot_pass timeslot_simple_container {etat}  " id="timeslot_pass_{i}" data-id="{i}">'
+        f'<span class="simple_availability {etat} availability_ribbon"></span>'
+        f'<div class="timeslot_time  ">\n\t\t{heure}\n\t</div></li>'
+        for i, (heure, etat) in enumerate(horaires))
+    return (f'<script>datePicker.selectedDateText = "{jour:%d.%m.%Y}";</script>'
+            f'<div id="timeSlotsContainer"><ul class="semantic-no-styling">{lignes}</ul></div>')
+
+
+def page_secutix(nom: str = "Kandinsky", jours=None, selection=None, horaires=None) -> str:
+    jours = jours or [(_jour(-1), "GOOD"), (_jour(0), "SOLD_OUT"), (_jour(2), "GOOD"), (_jour(4), "LOW"),
+                      (_jour(20), "GOOD")]
+    cal = ",".join(f"{{\n\t\tperformanceDate:'{d:%d.%m.%Y}',\n\t\tnumPerformances:{n + 3},\n\t\t"
+                   f"availability:'{a}',\n\t\tadvantage:false}}" for n, (d, a) in enumerate(jours))
+    evenement = {"@type": "Event", "name": nom, "location": {"name": "Centre Pompidou",
                  "address": "Place Georges-Pompidou, 75004 Paris"}, "image": ["https://exemple.test/k.jpg"],
                  "description": "Rétrospective."}
-    return (f"<html><head><title>Choix d'une date [Centre Pompidou | x | Kandinsky] - Boutique</title>"
+    selection = selection or _jour(2)
+    horaires = horaires or [("10:00", "available"), ("10:30", "limited"), ("11:00", "sold_out")]
+    return (f"<html><head><title>Choix d'une date [Centre Pompidou | x | {nom}] - Boutique</title>"
             f'<script type="application/ld+json">{json.dumps(evenement)}</script></head>'
-            f"<body><script>var calendarConfiguration = [{cal}];</script></body></html>")
+            f"<body><script>var calendarConfiguration = [{cal}];</script>"
+            f"{horaires_secutix(selection, horaires)}</body></html>")
+
+
+def page_mad(titre: str, activite: int) -> str:
+    return (f'<html><head><meta property="og:title" content="{titre}" />'
+            f'<meta property="og:description" content="Une exposition sur la mode." />'
+            f'<meta property="og:image" content="http://billetterie.test-mad.fr/medias/{activite}.png" /></head>'
+            f'<body><script type="x-text/javascript">ACTIVITE_ID = {activite} ;\n CAISSE_ID = 2\n'
+            f'NB_JOURS_PREVENTE = "365"</script></body></html>')
+
+
+def seance_mad(jour: date, heure: str, places: int) -> dict:
+    return {"id": 1, "nom": "LOOK", "date_debut": f"{jour:%d/%m/%Y}", "heure_debut": heure,
+            "places_disponibles": places, "overbooking_disponible": 0}
+
+
+def page_grand_palais_creneaux() -> str:
+    jours = [{"id": 1, "eventId": "p168", "date": str(_jour(1)), "seats": 4000, "availability": 3969},
+             {"id": 2, "eventId": "p168", "date": str(_jour(3)), "seats": 4000, "availability": 0},
+             {"id": 3, "eventId": "p168", "date": str(_jour(5)), "seats": 4000, "availability": 40}]
+    reglages = {"eventAvailability": [str(_jour(-60)), str(_jour(40))], "days": jours, "eventId": "p168"}
+    return ('<html><body><script type="application/json" data-drupal-selector="drupal-settings-json">'
+            f"{json.dumps(reglages)}</script></body></html>")
 
 
 class FausseNotion:
@@ -151,13 +217,17 @@ class ChaineComplete(unittest.TestCase):
         (self.racine / "config").mkdir()
         (self.racine / "data").mkdir()  # comme dans le dépôt
         (self.racine / "config" / "lieux.json").write_text(json.dumps(
-            {"lieux": ["Orangerie", "Musée Bourdelle", "Petit Palais", "Centre Pompidou"]}), encoding="utf-8")
+            {"lieux": ["Orangerie", "Musée Bourdelle", "Petit Palais", "Centre Pompidou", "Arts décoratifs",
+                       "Grand Palais"]}), encoding="utf-8")
         (self.racine / "config" / "billetteries.json").write_text(json.dumps({"secutix": [
             {"nom": "Centre Pompidou", "base": POMPIDOU, "catalogue": "/list/otherProducts", "lieu": "Centre Pompidou",
-             "actif": True},
+             "actif": True, "billet_general": "Kandinsky"},
             {"nom": "Boutique désactivée", "base": "https://desactivee.test", "catalogue": "/x", "lieu": "?",
              "actif": False},
-        ]}), encoding="utf-8")
+        ], "mad": {"nom": "Musée des Arts Décoratifs", "base": MAD, "catalogue": "/catalogue-billetterie",
+                   "lieu": "Musée des Arts décoratifs", "actif": True},
+            "grandpalais": {"nom": "Grand Palais", "base": GP, "actif": True},
+        }), encoding="utf-8")
         self.export = self.racine / "site" / "data" / "expos.json"
         self.notion = FausseNotion()
         self.opendata_en_panne = False
@@ -175,7 +245,7 @@ class ChaineComplete(unittest.TestCase):
             self.addCleanup(p.stop)
 
     # --- Réseau simulé -------------------------------------------------------------------------
-    def _reseau(self, url: str, *, method: str = "GET", params=None, headers=None, body=None, **_):
+    def _reseau(self, url: str, *, method: str = "GET", params=None, headers=None, body=None, **kw):
         self.requetes.append(url)
         if url.startswith(NOTION_API):
             self.assertIn("Bearer jeton-de-test", headers["Authorization"])
@@ -188,10 +258,66 @@ class ChaineComplete(unittest.TestCase):
             return b"User-agent: *\nDisallow: /selection/timeslotpass?productId=999\n"
         if url == f"{POMPIDOU}/list/otherProducts":
             return (b'<a href="/selection/timeslotpass?productId=501">Kandinsky</a>'
+                    b'<a href="/selection/timeslotpass?productId=502">Atelier</a>'
+                    b'<a href="/selection/timeslotpass?productId=503">Kandinsky (autre p\xc3\xa9riode)</a>'
                     b'<a href="/selection/timeslotpass?productId=999">Interdit par robots.txt</a>')
         if url == f"{POMPIDOU}/selection/timeslotpass?productId=501":
             return page_secutix().encode()
+        if url == f"{POMPIDOU}/selection/timeslotpass?productId=501&date={_jour(4):%d.%m.%Y}":
+            return page_secutix(selection=_jour(4), horaires=[("14:00", "limited")]).encode()
+        if url == f"{POMPIDOU}/selection/timeslotpass?productId=503":  # même billet, autre période
+            return page_secutix(jours=[(_jour(30), "GOOD")], selection=_jour(30),
+                                horaires=[("10:00", "available")]).encode()
+        if url == f"{POMPIDOU}/selection/timeslotpass?productId=502":
+            return page_secutix("Atelier famille", jours=[(_jour(1), "GOOD")], selection=_jour(1),
+                                horaires=[("15:00", "available")]).encode()
+        if url.startswith(FILE):
+            if url == f"{FILE}/robots.txt":
+                return b""
+            # File d'attente SecuTix (heures chargées) : redirection vers un autre serveur, jamais suivie.
+            raise http.Redirection(url, "https://peak.test-secutix.com/pkpcontroller/selectqueue.do?q=1", "")
+        if url.startswith(MAD):
+            return self._mad(url, params or {})
+        if url.startswith(GP):
+            return self._grand_palais(url, headers or {}, kw)
         raise AssertionError(f"Requête réseau inattendue : {url}")
+
+    def _mad(self, url: str, params: dict) -> bytes:
+        if url == f"{MAD}/robots.txt":
+            return b"User-Agent: *\nDisallow: /statics/\nDisallow: /medias/\n"
+        if url == f"{MAD}/catalogue-billetterie":
+            return (b'<a href="/detail-activite/look-40-ans-de-mode-au-musee">Look</a>'
+                    b'<a href="/detail-activite/vg-look-40-ans-de-mode-au-musee">Visite</a>')
+        if url == f"{MAD}/detail-activite/look-40-ans-de-mode-au-musee":
+            return page_mad("LOOK ! 40 ANS DE MODE AU MUSÉE", 731).encode()
+        if url == f"{MAD}/detail-activite/vg-look-40-ans-de-mode-au-musee":
+            return page_mad("VISITE GUIDÉE 1H30 - LOOK ! 40 ANS DE MODE AU MUSÉE", 732).encode()
+        activite = params.get("activite_id")
+        if url == f"{MAD}/webservices/ws-dates-for-activite":
+            if activite == 731:
+                return json.dumps([386, False, str(_jour(1)), str(_jour(-2)), str(_jour(12)), "2099-01-01"]).encode()
+            return json.dumps([12, False, str(_jour(2))]).encode()
+        if url == f"{MAD}/webservices/ws-seances-for-date":
+            jour = date.fromisoformat(params["date-seance"].replace("/", "-"))
+            if (activite, jour) == (731, _jour(1)):
+                return json.dumps([seance_mad(jour, "11:00", 38), seance_mad(jour, "11:30", 3),
+                                   seance_mad(jour, "12:00", 0)]).encode()
+            return json.dumps([seance_mad(jour, "14:00", 15)]).encode()
+        raise AssertionError(f"Requête MAD inattendue : {url} {params}")
+
+    def _grand_palais(self, url: str, headers: dict, options: dict) -> bytes:
+        if url == f"{GP}/robots.txt":
+            return b"User-agent: *\nDisallow: /admin/\n"
+        if url == f"{GP}/fr/programme/cezanne-et-nous":
+            return (b'<a href="/fr/ticketing/start?eventId=p168&amp;offerTypeId=4&amp;purchasingPath=event">Tarif 4</a>'
+                    b'<a href="/fr/ticketing/start?eventId=p168&amp;offerTypeId=1&amp;purchasingPath=event">Billet</a>')
+        if url == f"{GP}/fr/ticketing/start?eventId=p168&offerTypeId=1&purchasingPath=event":
+            self.assertFalse(options.get("redirect", True), "la redirection doit être lue, pas suivie")
+            raise http.Redirection(url, f"{GP}/fr/billetterie/creneaux/p168/1", "SSESS=abc")
+        if url == f"{GP}/fr/billetterie/creneaux/p168/1":
+            self.assertEqual(headers.get("Cookie"), "SSESS=abc")
+            return page_grand_palais_creneaux().encode()
+        raise AssertionError(f"Requête Grand Palais inattendue : {url}")
 
     def _envoyer(self, sujet, texte, *, user, password, to):
         self.emails.append((sujet, texte, to))
@@ -216,7 +342,10 @@ class ChaineComplete(unittest.TestCase):
         self.assertEqual(d["erreurs"], [])
         par_id = {i["id"]: i for i in d["items"]}
         kandinsky = f"secutix:billetterie.test-pompidou.fr:501"
-        self.assertEqual(set(par_id), {"qfap:1001", "qfap:1002", "qfap:1003", kandinsky})
+        visite_mad = "mad:billetterie.test-mad.fr:732"
+        # Le produit 502 et l'exposition « Look » du MAD sont rattachés aux fiches open data existantes.
+        self.assertEqual(set(par_id), {"qfap:1001", "qfap:1002", "qfap:1003", "qfap:1006", "qfap:1007",
+                                       "qfap:1008", "qfap:1009", kandinsky, visite_mad})
 
         expo = par_id["qfap:1001"]
         self.assertEqual(expo["titre"], "Les Nymphéas revisités")  # HTML retiré
@@ -226,6 +355,7 @@ class ChaineComplete(unittest.TestCase):
         self.assertEqual(expo["arrondissement"], "75001")
         self.assertEqual(expo["fin"], _jour(7).isoformat())
         self.assertEqual(expo["ouvertures"][-1], [f"{_jour(2)}T09:00", f"{_jour(2)}T18:00"])  # heure murale Paris
+        self.assertNotIn("tempsReel", expo)
 
         self.assertEqual(par_id["qfap:1002"]["type"], "Événement")
         atelier = par_id["qfap:1003"]
@@ -235,27 +365,74 @@ class ChaineComplete(unittest.TestCase):
         self.assertTrue(k["tempsReel"])
         self.assertEqual(k["image"], "https://exemple.test/k.jpg")
         self.assertEqual(k["lieu"], "Centre Pompidou")
+        for rattachee in ("qfap:1006", "qfap:1007", "qfap:1008", "qfap:1009"):
+            self.assertTrue(par_id[rattachee].get("tempsReel"), rattachee)
+        visite = par_id[visite_mad]
+        self.assertEqual((visite["type"], visite["lieu"]), ("Événement", "Musée des Arts décoratifs"))
+        self.assertEqual((visite["lat"], visite["arrondissement"]), (48.8631, "75001"))  # repris de l'open data
 
-        creneaux = [(c["item"], c["debut"], c["dispo"]) for c in d["creneaux"]]
-        # Créneaux passés retirés, disponibilités SecuTix traduites.
-        self.assertIn((kandinsky, _jour(0).isoformat(), "Complet"), creneaux)
-        self.assertIn((kandinsky, _jour(2).isoformat(), "Disponible"), creneaux)
-        self.assertIn((kandinsky, _jour(4).isoformat(), "Peu de places"), creneaux)
+        creneaux = [(c["item"], c["debut"], c["dispo"], c.get("places")) for c in d["creneaux"]]
+        # SecuTix : jour complet sans détail ; dans les 7 jours, le détail heure par heure remplace le résumé du jour.
+        self.assertIn((kandinsky, _jour(0).isoformat(), "Complet", None), creneaux)
+        self.assertEqual([c[1:3] for c in creneaux if c[0] == kandinsky and c[1].startswith(str(_jour(2)))],
+                         [(f"{_jour(2)}T10:00", "Disponible"), (f"{_jour(2)}T10:30", "Peu de places"),
+                          (f"{_jour(2)}T11:00", "Complet")])
+        self.assertIn((kandinsky, f"{_jour(4)}T14:00", "Peu de places", None), creneaux)
+        self.assertNotIn((kandinsky, _jour(4).isoformat(), "Peu de places", None), creneaux)
+        self.assertIn((kandinsky, _jour(20).isoformat(), "Disponible", None), creneaux)  # au-delà de 7 jours
+        # Même billet publié sous un autre numéro (autre période) : une seule fiche, dates prolongées.
+        self.assertIn((kandinsky, _jour(30).isoformat(), "Disponible", None), creneaux)
         self.assertNotIn(_jour(-1).isoformat(), [c[1] for c in creneaux])
+        self.assertIn(("qfap:1006", f"{_jour(1)}T15:00", "Disponible", None), creneaux)
+        # Billet général du lieu : mêmes créneaux pour l'exposition sans billet propre, pas pour l'atelier.
+        self.assertIn(("qfap:1009", f"{_jour(2)}T10:30", "Peu de places", None), creneaux)
+        self.assertIn(("qfap:1009", _jour(0).isoformat(), "Complet", None), creneaux)
+        self.assertNotIn(("qfap:1006", f"{_jour(2)}T10:30", "Peu de places", None), creneaux)
+        # MAD : places exactes par horaire dans les 7 jours ; dates lointaines sans détail.
+        self.assertEqual([c[1:] for c in creneaux if c[0] == "qfap:1007"], [
+            (f"{_jour(1)}T11:00", "Disponible", 38), (f"{_jour(1)}T11:30", "Peu de places", 3),
+            (f"{_jour(1)}T12:00", "Complet", 0), (_jour(12).isoformat(), "Inconnue", None)])
+        self.assertIn((visite_mad, f"{_jour(2)}T14:00", "Disponible", 15), creneaux)
+        # Grand Palais : places restantes par jour.
+        self.assertEqual([c[1:] for c in creneaux if c[0] == "qfap:1008"], [
+            (_jour(1).isoformat(), "Disponible", 3969), (_jour(3).isoformat(), "Complet", 0),
+            (_jour(5).isoformat(), "Peu de places", 40)])
         # Séances de l'atelier dans les 30 jours (la séance à J+45 est au-delà).
         self.assertEqual([c[1] for c in creneaux if c[0] == "qfap:1003"],
                          [f"{_jour(2)}T14:00", f"{_jour(9)}T14:00"])
         self.assertEqual(creneaux, sorted(creneaux, key=lambda c: c[1]))
         # robots.txt respecté, boutique désactivée jamais appelée, pas d'appel Notion en aperçu.
         self.assertFalse(any("productId=999" in u or "desactivee" in u or "notion" in u for u in self.requetes))
+        # Pas de détail horaire demandé pour un jour complet, passé ou au-delà de 7 jours.
+        for jour in (_jour(-1), _jour(0), _jour(20)):
+            self.assertNotIn(f"productId=501&date={jour:%d.%m.%Y}", " ".join(self.requetes))
+
+    def test_file_d_attente_signalee_sans_bloquer_les_autres_sources(self):
+        config = json.loads((self.racine / "config" / "billetteries.json").read_text(encoding="utf-8"))
+        config["secutix"].insert(0, {"nom": "Musées en file", "base": FILE, "catalogue": "/list/otherProducts",
+                                     "lieu": "Paris Musées", "actif": True})
+        (self.racine / "config" / "billetteries.json").write_text(json.dumps(config), encoding="utf-8")
+        sortie = self.lancer("--dry-run")
+        self.assertIn("! Musées en file : file d'attente active, boutique ignorée aujourd'hui", sortie)
+        d = self.lire_export()
+        self.assertEqual(len(d["erreurs"]), 1)
+        self.assertIn("secutix:billetterie.test-pompidou.fr:501", {i["id"] for i in d["items"]})
+        self.assertFalse(any("peak.test-secutix" in u for u in self.requetes))
 
     def test_synchro_notion_complete_puis_idempotente(self):
         env = {"NOTION_TOKEN": "jeton-de-test", "GMAIL_USER": "moi@exemple.test", "GMAIL_APP_PASSWORD": "x"}
         sortie = self.lancer(env=env)
-        self.assertIn("Notion expositions : 4 créées", sortie)
+        self.assertIn("Notion expositions : 9 créées", sortie)
         expos = self.notion.actives(principal.DB_EXPOS)
         creneaux = self.notion.actives(principal.DB_CRENEAUX)
-        self.assertEqual(len(expos), 4)
+        self.assertEqual(len(expos), 9)
+        # Notion reçoit le résumé par jour (14 jours) : ni le détail heure par heure, ni les jours lointains.
+        ids_creneaux = {id_source(c) for c in creneaux}
+        kandinsky = "secutix:billetterie.test-pompidou.fr:501"
+        self.assertTrue({f"{kandinsky}@{_jour(n):%Y%m%d}" for n in (0, 2, 4)} <= ids_creneaux)
+        self.assertNotIn(f"{kandinsky}@{_jour(20):%Y%m%d}", ids_creneaux)
+        self.assertFalse(any(re.search(r"(secutix|mad):.*T\d{4}$", i) for i in ids_creneaux), ids_creneaux)
+        self.assertIn(f"qfap:1007@{_jour(1):%Y%m%d}", ids_creneaux)  # MAD : résumé du jour
         # Créneaux reliés à leur exposition ; le créneau d'hier n'est pas envoyé.
         page_par_rid = {id_source(p): p["id"] for p in expos}
         for c in creneaux:
@@ -263,14 +440,14 @@ class ChaineComplete(unittest.TestCase):
             self.assertEqual(c["properties"]["Exposition"]["relation"], [{"id": page_par_rid[rid_expo]}])
         self.assertNotIn(f"{_jour(-1):%Y%m%d}", " ".join(id_source(c) for c in creneaux))
         etat = json.loads((self.racine / "data" / "etat.json").read_text(encoding="utf-8"))
-        self.assertEqual(len(etat["expos"]), 4)
+        self.assertEqual(len(etat["expos"]), 9)
         # Premier passage : pas de liste de « nouveautés » envoyée par e-mail.
         self.assertFalse(any("Nouvelles" in texte for _, texte, _ in self.emails))
 
         # Deuxième passage identique : aucune écriture.
         self.notion.appels.clear()
         sortie = self.lancer(env=env)
-        self.assertIn("0 créées, 0 mises à jour, 4 inchangées", sortie)
+        self.assertIn("0 créées, 0 mises à jour, 9 inchangées", sortie)
         self.assertEqual([a for a in self.notion.appels if not a[1].endswith("/query")], [])
 
     def test_champs_personnels_jamais_modifies_et_alertes(self):
@@ -328,7 +505,10 @@ class ChaineComplete(unittest.TestCase):
         self.lancer("--dry-run")
         avant = self.lire_export()
         self.opendata_en_panne = True
-        with mock.patch.object(principal.secutix, "collect", return_value=([], [], ["Centre Pompidou : HTTP 403"])):
+        # Toutes les sources en panne ou vides : l'export précédent est conservé.
+        with mock.patch.object(principal.secutix, "collect", return_value=([], [], ["Centre Pompidou : HTTP 403"])), \
+                mock.patch.object(principal.mad, "collect", return_value=([], [], [])), \
+                mock.patch.object(principal.grandpalais, "collect", return_value=([], [], [])):
             sortie = self.lancer("--dry-run")
         self.assertIn("! Open data Paris : HTTP 503 sur opendata", sortie)
         self.assertEqual(self.lire_export(), avant)  # export précédent conservé
@@ -339,7 +519,7 @@ class ChaineComplete(unittest.TestCase):
         self.lancer(env=env)
         d = self.lire_export()
         self.assertEqual(d["erreurs"], ["Open data Paris : HTTP 503 sur opendata"])
-        self.assertEqual([i["lieu"] for i in d["items"]], ["Centre Pompidou"])
+        self.assertEqual({i["lieu"] for i in d["items"]}, {"Centre Pompidou", "Musée des Arts décoratifs"})
         self.assertIn("Sources en erreur aujourd'hui", self.emails[0][1])
 
     def test_sans_jeton_notion_la_synchro_s_arrete_proprement(self):

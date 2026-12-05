@@ -36,6 +36,9 @@
   ],
   "creneaux": [
     {"item": "t:pompidou", "debut": "2026-12-10", "dispo": "Complet", "source": "SecuTix", "seances": 4},
+    {"item": "t:pompidou", "debut": "2026-12-11T14:00", "dispo": "Disponible", "source": "Autre billetterie", "places": 12},
+    {"item": "t:pompidou", "debut": "2026-12-11T15:00", "dispo": "Peu de places", "source": "Autre billetterie", "places": 1},
+    {"item": "t:pompidou", "debut": "2026-12-11T16:00", "dispo": "Complet", "source": "Autre billetterie", "places": 0},
     {"item": "t:pompidou", "debut": "2026-12-12", "dispo": "Disponible", "source": "SecuTix", "seances": 6},
     {"item": "t:atelier", "debut": "2026-12-13T14:00", "dispo": "Inconnue", "source": "Open data"}
   ],

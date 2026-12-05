@@ -8,8 +8,8 @@ avant de le publier sur `main`.
 | Suite | Fichier | Ce qui est vérifié |
 |---|---|---|
 | Configuration Cloudflare | `tests/test_configuration.py` | `wrangler.jsonc` publie bien `site/` et contient le bloc `previews` exigé par les prévisualisations Cloudflare. |
-| Collecte quotidienne | `tests/test_chaine.py` | `python -m expo_sync` de bout en bout avec des sources simulées (open data, SecuTix, API Notion en mémoire, e-mail) : export de l'application web, écritures Notion (sans jamais toucher Favori / À voir / Note perso), archivage, alertes, pannes de source. |
-| Application web | `tests/e2e/application.spec.js` | L'application (`site/`) dans Chromium, format ordinateur et téléphone, avec des données fictives (`tests/e2e/donnees/expos.json`) et une horloge figée au jeudi 10 décembre 2026 à 10 h : onglets, filtres, recherche, fiche, favoris, agenda, carte, erreur de chargement. |
+| Collecte quotidienne | `tests/test_chaine.py` | `python -m expo_sync` de bout en bout avec des sources simulées (open data, SecuTix avec détail heure par heure et file d'attente, Musée des Arts Décoratifs, Grand Palais, API Notion en mémoire, e-mail) : rattachement des créneaux aux fiches open data : export de l'application web, écritures Notion (sans jamais toucher Favori / À voir / Note perso), archivage, alertes, pannes de source. |
+| Application web | `tests/e2e/application.spec.js` | L'application (`site/`) dans Chromium, format ordinateur et téléphone, avec des données fictives (`tests/e2e/donnees/expos.json`) et une horloge figée au jeudi 10 décembre 2026 à 10 h : onglets, filtres, recherche, fiche (horaires et places restantes), favoris, agenda, carte, erreur de chargement. |
 
 Aucun test n'appelle les vraies sources ni Notion : pas de secret nécessaire.
 

@@ -52,18 +52,37 @@ jours ou semaines). Une **section enfants** liste les ateliers et visites pour e
   à disponibilité « Inconnue ».
   ⚠️ Les `occurrences` ont un décalage horaire faux : on garde l'heure murale en Europe/Paris.
 - `secutix.py` : lit les pages produit `/selection/timeslotpass?productId=…` des boutiques SecuTix ; le HTML
-  contient `calendarConfiguration` (par date : `numPerformances`, `availability` GOOD/…) et un JSON-LD Event.
-  Respecte robots.txt, 1 s entre requêtes. Boutiques dans `config/billetteries.json`.
+  contient `calendarConfiguration` (par date : `numPerformances`, `availability` GOOD/…), un JSON-LD Event et
+  la liste des horaires d'une journée (`timeslot_simple_container available|limited|sold_out`). Le détail
+  heure par heure des 7 prochains jours est lu avec `&date=JJ.MM.AAAA` (jours non complets seulement).
+  Redirection vers un autre serveur = file d'attente SecuTix (`peak34-2.secutix.com`, Paris Musées aux heures
+  chargées) : jamais suivie, boutique ignorée pour la journée et signalée. Respecte robots.txt, 1 s entre requêtes.
+  Boutiques dans `config/billetteries.json` (Pompidou, Paris Musées, Bourse de Commerce, Muséum, Musée de l'Homme).
+  Un même titre publié sous plusieurs `productId` (une période chacun) = une seule fiche. Option `billet_general`
+  (Bourse de Commerce, Musée de l'Homme) : les créneaux du billet unique sont recopiés sur les expositions
+  open data du même lieu qui n'ont pas de billet propre. Essai réel du 2026-12-05 (soir, Paris Musées en file
+  d'attente) : 6 min, 204 fiches, 2 323 créneaux.
+- `mad.py` (2026-12-05) : Musée des Arts Décoratifs. Catalogue `/catalogue-billetterie` → `/detail-activite/…`
+  (`ACTIVITE_ID`, `CAISSE_ID`, balises og:) → services web publics `ws-dates-for-activite` et
+  `ws-seances-for-date` (places exactes par horaire, 7 jours ; dates suivantes « Inconnue »).
+- `grandpalais.py` (2026-12-05) : pour les fiches open data dont la page est sur grandpalais.fr, lien
+  `/fr/ticketing/start?eventId=pNNN&offerTypeId=1` (redirection lue sans être suivie, cookie de session) →
+  `/fr/billetterie/creneaux/pNNN/1`, réglages Drupal `days` (places par jour). Peut répondre 503 aux heures chargées.
+- `model.py` : `rattacher()` relie un produit de billetterie à une fiche open data (même `productId` dans le
+  lien de réservation, sinon lieu proche + titre proche ; une « visite de l'expo X » n'est pas l'expo X),
+  `completer_lieu()` reprend adresse et coordonnées de l'open data, `classer()` devine type, public enfants et âge.
+  `Slot.places` (places restantes) et `Slot.notion` (False pour le détail heure par heure).
 - `notion.py` : synchro vers Notion (API `Notion-Version: 2022-06-28`, ~3 req/s). Upsert par la colonne
   « ID source » ; n'écrit que ce qui change (empreintes dans `data/etat.json`, commité par le workflow).
   **Ne modifie jamais** les champs personnels « Favori », « À voir », « Note perso ».
-  Archive les créneaux passés et les expositions terminées depuis > 7 jours (sauf favoris).
+  Archive les créneaux passés et les expositions terminées depuis > 7 jours (sauf favoris). Ne reçoit que le
+  résumé par jour des créneaux sur 14 jours (pas le détail horaire ni les places : pas de colonne « Places »).
 - `alerts.py` : récapitulatif e-mail (favoris qui ferment à J-7 et J-1, créneaux libres sur favoris à 7 jours,
   nouveautés — sauf au tout premier passage, sources en erreur).
 - `export.py` : écrit `site/data/expos.json` (export compact pour l'application web, heures murales Paris
-  « AAAA-MM-JJTHH:MM », ouvertures et créneaux sur 60 jours). Requalifie en « Événement » les fiches
-  « Exposition » courtes (< 21 j et ≤ 4 dates : conférences, visites guidées…). N'écrase pas l'export si la
-  collecte est vide.
+  « AAAA-MM-JJTHH:MM », ouvertures et créneaux sur 60 jours, champ `places` facultatif). Un jour détaillé
+  heure par heure n'exporte pas son résumé. Requalifie en « Événement » les fiches open data « Exposition »
+  courtes (< 21 j et ≤ 4 dates : conférences, visites guidées…). N'écrase pas l'export si la collecte est vide.
 - `__main__.py` : `python -m expo_sync` (synchro réelle) ou `python -m expo_sync --dry-run`
   (collecte seule → `data/apercu.json`, ignoré par git). Les deux écrivent l'export web.
 
@@ -145,12 +164,15 @@ jours ou semaines). Une **section enfants** liste les ateliers et visites pour e
 |---|---|
 | Open data « Que faire à Paris » | ✅ ~394 expos en cours/à venir, MAJ quotidienne, GPS, prix, lien de réservation, public/âge en texte libre. Pas de disponibilité temps réel. Centre Pompidou absent (bâtiment fermé pour travaux). |
 | SecuTix – Centre Pompidou | ✅ lisible en HTTP simple (calendrier par date). |
-| SecuTix – Paris Musées | 🟡 file d'attente `peak34-2.secutix.com` ; désactivé (`actif: false`), à tester depuis GitHub Actions. |
+| SecuTix – Paris Musées | ✅ (2026-12-05) lisible hors heures chargées ; file d'attente `peak34-2.secutix.com` sinon (non contournée). 184 produits à créneaux. |
+| SecuTix – Bourse de Commerce, Muséum (Jardin des Plantes), Musée de l'Homme | ✅ (2026-12-05) même lecteur. |
+| Musée des Arts Décoratifs | ✅ (2026-12-05) services web JSON publics, places exactes (pas besoin de Playwright). |
+| Grand Palais | ✅ (2026-12-05) places par jour ; horaires non trouvés ; 503 intermittents. |
 | Louvre (`ticket.louvre.fr`), Orsay/Orangerie, Fondation Louis Vuitton | 🔴 Cloudflare / 403 depuis le cloud : ne pas contourner, afficher le lien « Réserver ». |
-| Musée des Arts Décoratifs | 🟡 créneaux chargés en JavaScript (nécessiterait Playwright). |
-| Atelier des Lumières (`tickets.atelier-lumieres.com`), Grand Palais | ❓ non testés. |
+| Atelier des Lumières (`tickets.atelier-lumieres.com`), Billetweb | 🔴 captcha : ne pas contourner. |
+| Vivaticket / Tickeasy (Cité des sciences, Égouts, Montmartre, Palais de Tokyo, Guimet), Digitick (Lafayette Anticipations), Quai Branly (application JS) | 🟡 non lus (2026-12-05) : point d'accès des créneaux non trouvé. |
+| Revendeurs affiliés (Tiqets, Viator) | 🟡 piste pour les lieux bloqués : API affiliés gratuite avec disponibilités (Tiqets), inscription à faire par l'utilisateur. Détail : rapport Notion, section F. |
 | OpenAgenda | ⏸️ API gratuite avec clé, non testée. |
-| Revendeurs (Tiqets, Fever…) | ❌ API réservées aux partenaires. |
 | Notes Google Places | ❌ compte de facturation requis (contraire au 0 €). |
 
 ## Application web : choix initiaux (validés le 2026-12-02, mis en œuvre dans `site/`)

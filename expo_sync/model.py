@@ -54,6 +54,8 @@ class Slot:
     source: str  # SecuTix | Open data | Autre billetterie
     lien: str | None = None
     seances: int | None = None
+    places: int | None = None  # places restantes, quand la billetterie les donne
+    notion: bool = True  # False : détail heure par heure, réservé à l'application web
 
 
 def strip_html(text: str | None, limit: int = 1900) -> str:
@@ -83,3 +85,92 @@ def format_ouvertures(ouvertures: list[tuple[datetime, datetime]], n: int = 6) -
     if reste > 0:
         parts.append(f"(+{reste} autres)")
     return " · ".join(parts)
+
+
+# --- Rapprochement d'un produit de billetterie avec une fiche open data ---------------------------------
+
+MOTS_VIDES = {
+    "les", "des", "une", "aux", "par", "pour", "avec", "dans", "sur", "du", "de", "la", "le", "et", "en", "au",
+    "the", "and", "of", "exposition", "expo", "focus", "musee", "museum", "cabinet", "billet", "entree",
+}
+# Mots qui désignent une activité (visite, atelier…) plutôt qu'une exposition.
+MOTS_ACTIVITE = {
+    "visite", "atelier", "conference", "conte", "guidee", "vg", "va", "workshop", "nocturne", "lecture",
+    "rencontre", "balade", "tournoi", "sieste", "meditation", "animation", "soiree", "parcours", "stage",
+}
+MOTS_ENFANTS = re.compile(r"\b(famille|enfants?|baby|bebe|tout-petits|junior|kids?|family)\b")
+AGE = re.compile(r"(?:des|a partir de|dès|dés)\s*(\d{1,2})\s*ans|\(?(\d{1,2})\s*(?:[-/a]|à)\s*\d{1,2}\s*ans|\((\d{1,2})\s*ans\)")
+# Mots trop courants pour reconnaître un lieu.
+MOTS_LIEU_GENERIQUES = MOTS_VIDES | {
+    "paris", "maison", "galerie", "grande", "petite", "espace", "visits", "activities", "visites", "activites",
+    "jardin", "plantes", "nationale", "national", "collection", "salle", "fondation", "palais", "beaux", "arts",
+}
+
+
+def _singulier(mot: str) -> str:
+    return mot[:-1] if len(mot) > 3 and mot.endswith(("s", "x")) else mot
+
+
+def mots(texte: str) -> set[str]:
+    """Mots significatifs d'un titre, sans accents ni pluriel."""
+    return {_singulier(m) for m in re.findall(r"[a-z0-9]+", fold(texte))
+            if (len(m) >= 3 or m in MOTS_ACTIVITE) and m not in MOTS_VIDES}
+
+
+def titres_proches(a: str, b: str) -> bool:
+    """Même exposition ? Le titre le plus court est presque entièrement contenu dans l'autre, et les deux
+    sont du même genre (une « visite guidée de l'expo X » n'est pas l'expo X)."""
+    ma, mb = mots(a), mots(b)
+    if bool(ma & MOTS_ACTIVITE) != bool(mb & MOTS_ACTIVITE):
+        return False
+    court = min(ma, mb, key=len)
+    return len(court) >= 2 and len(ma & mb) >= 0.8 * len(court)
+
+
+def lieu_proche(a: str, b: str) -> bool:
+    """Deux noms désignent le même lieu s'ils partagent un mot distinctif (« Cernuschi », « Commerce »…)."""
+    ma = {m for m in mots(a) if m not in MOTS_LIEU_GENERIQUES and len(m) >= 5}
+    mb = {m for m in mots(b) if m not in MOTS_LIEU_GENERIQUES and len(m) >= 5}
+    return bool(ma & mb)
+
+
+def classer(titre: str, texte: str = "") -> tuple[str, bool, int | None]:
+    """Type, public enfants et âge minimum d'un produit de billetterie, d'après son titre."""
+    t = fold(titre)
+    enfants = bool(MOTS_ENFANTS.search(t)) or bool(AGE.search(t))
+    m = AGE.search(t) or AGE.search(fold(texte))
+    age = next((int(g) for g in m.groups() if g), None) if m else None
+    activite = bool(mots(titre) & MOTS_ACTIVITE)
+    if enfants:
+        if "atelier" in t or "workshop" in t:
+            return "Atelier enfants", True, age
+        if "visite" in t or "conte" in t or "balade" in t:
+            return "Visite enfants", True, age
+        return "Activité famille", True, age
+    return ("Événement" if activite else "Exposition"), False, None
+
+
+def rattacher(titre: str, lieu: str, lien: str | None, fiches: list[Item]) -> Item | None:
+    """Fiche open data correspondant à un produit de billetterie : même lien de réservation,
+    sinon même lieu et titre proche."""
+    if lien:
+        motif = re.compile(re.escape(lien) + r"(?![0-9A-Za-z])")
+        for it in fiches:
+            if it.lien_resa and motif.search(it.lien_resa):
+                return it
+    for it in fiches:
+        if lieu_proche(lieu, it.lieu) and titres_proches(titre, it.titre):
+            return it
+    return None
+
+
+def lieu_connu(lieu: str, fiches: list[Item]) -> Item | None:
+    """Une fiche open data du même lieu, pour reprendre adresse, arrondissement et coordonnées."""
+    return next((it for it in fiches if it.lat is not None and lieu_proche(lieu, it.lieu)), None)
+
+
+def completer_lieu(item: Item, fiches: list[Item]) -> None:
+    modele = lieu_connu(item.lieu, fiches)
+    if modele:
+        item.lieu, item.adresse = modele.lieu, modele.adresse or item.adresse
+        item.arrondissement, item.lat, item.lon = modele.arrondissement, modele.lat, modele.lon

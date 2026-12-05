@@ -26,7 +26,7 @@ def _quand(value: datetime | date | None) -> str | None:
 def _type(it: Item) -> str:
     """L'open data étiquette « Expo » des conférences, ateliers ou visites ponctuels liés à une expo :
     on les distingue (courte durée et peu de dates) pour ne garder que les vraies expositions."""
-    if it.type == "Exposition" and it.debut and it.fin and (it.fin - it.debut).days < 21 and len(it.ouvertures) <= 4:
+    if it.id.startswith("qfap:") and it.type == "Exposition" and it.debut and it.fin and (it.fin - it.debut).days < 21 and len(it.ouvertures) <= 4:
         return "Événement"
     return it.type
 
@@ -70,6 +70,7 @@ def _slot(s: Slot) -> dict:
         "source": s.source,
         "lien": s.lien,
         "seances": s.seances,
+        "places": s.places,
     }
     return {k: v for k, v in data.items() if v is not None}
 
@@ -83,7 +84,11 @@ def write(path: Path, items: list[Item], slots: list[Slot], erreurs: list[str]) 
     def jour(s: Slot) -> date:
         return s.debut.date() if isinstance(s.debut, datetime) else s.debut
 
-    creneaux = sorted((s for s in slots if aujourd_hui <= jour(s) <= limite.date()), key=lambda s: _quand(s.debut))
+    # Un jour détaillé heure par heure n'a pas besoin de son résumé.
+    detailles = {(s.item_id, jour(s)) for s in slots if isinstance(s.debut, datetime) and not s.notion}
+    creneaux = sorted((s for s in slots if aujourd_hui <= jour(s) <= limite.date()
+                       and not (not isinstance(s.debut, datetime) and (s.item_id, jour(s)) in detailles)),
+                      key=lambda s: _quand(s.debut))
     payload = {
         "genere": now.strftime("%Y-%m-%dT%H:%M"),
         "items": [_item(i, limite) for i in sorted(items, key=lambda i: (i.fin or date.max, i.titre))],
