@@ -13,34 +13,45 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Tickeasy (validateFamily)
+      - name: Tickeasy (etape suivante)
         run: |
           python3 - <<'PY'
           import re, time, html, urllib.request, urllib.parse, http.cookiejar, pathlib
           UA = "ExposParis/1.0 (application privee familiale, une lecture par jour)"
-          out = pathlib.Path("sonde/tickeasy3"); out.mkdir(parents=True, exist_ok=True)
+          out = pathlib.Path("sonde/tickeasy4"); out.mkdir(parents=True, exist_ok=True)
           op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
-          def get(u, data=None, hdr=None):
+          def get(u, data=None, hdr=None, method=None):
               time.sleep(1)
               h = {"User-Agent": UA, "Accept-Language": "fr-FR,fr"}; h.update(hdr or {})
-              r = op.open(urllib.request.Request(u, data=data, headers=h), timeout=30)
+              r = op.open(urllib.request.Request(u, data=data, headers=h, method=method), timeout=30)
               return r.geturl(), r.status, r.read(1500000).decode(r.headers.get_content_charset() or "utf-8", "replace")
           base = "https://museedemontmartre.tickeasy.com"
           fin, st, page = get(base + "/fr-FR/accueil")
-          scripts = [urllib.parse.urljoin(fin, html.unescape(s)) for s in re.findall(r'<script[^>]+src="(/[^"]+)"', page)]
-          for i, s in enumerate(scripts, 1):
+          print("SubmitFamilyOnAjax", re.findall(r"SubmitFamilyOnAjax\s*=\s*['\"]?(\w+)", page), re.findall(r"Family_ModuleID\s*=\s*['\"]?(\w+)", page))
+          mod = re.search(r"validateFamily\('(\w+)','(\d+)'", page)
+          module, famille = mod.group(1), mod.group(2)
+          data = urllib.parse.urlencode({f"id_{module}": famille, f"familymoduleid-{module}": f"familymoduleid-{module}"}).encode()
+          try:
+              f2, st2, p2 = get(fin, data=data, hdr={"Content-Type": "application/x-www-form-urlencoded"})
+          except Exception as e:
+              print("POST ERREUR", e); f2, p2 = None, ""
+          print("POST ->", f2, len(p2))
+          (out / "montmartre-apres-famille.html").write_text(f"<!-- {f2} -->\n" + p2)
+          if f2 == fin or not p2:
               try:
-                  _, _, js = get(s); (out / f"montmartre-s{i:02d}.js").write_text(f"// {s}\n" + js)
-                  for m in re.finditer(r"validateFamily", js):
-                      print("JS", s[:80], js[max(0, m.start()-200):m.start()+1500].replace("\n", " ")[:1700]); break
+                  f3, st3, p3 = get(base + f"/API/{module}/AjaxSubmit", data=urllib.parse.urlencode({f"id_{module}": famille}).encode(), method="PATCH",
+                                     hdr={"Content-Type": "application/x-www-form-urlencoded", "X-Requested-With": "XMLHttpRequest"})
+                  print("PATCH ->", f3, st3, p3[:300])
+                  f4, st4, p4 = get(base + "/SAPI/CMS0000000/GetRefreshableModules", data=urllib.parse.urlencode({"moduleId": module}).encode(),
+                                     hdr={"Content-Type": "application/x-www-form-urlencoded", "X-Requested-With": "XMLHttpRequest"})
+                  print("REFRESH ->", p4[:300])
+                  f5, st5, p5 = get(fin); (out / "montmartre-apres-patch.html").write_text(f"<!-- {f5} -->\n" + p5)
+                  print("PAGE apres PATCH", f5, len(p5), sorted(set(re.findall(r'class="(?:view|module)[^"]*"|data-action="\w+"|id="module_\w+"', p5)))[:40])
               except Exception as e:
-                  print("ERREUR", s, e)
-          # Formulaire de la famille : champs cachés
-          for f in re.findall(r'<form[^>]*family-form[^>]*>.*?</form>', page, re.S)[:1]:
-              print("FORM", re.sub(r"\s+", " ", f)[:1500])
+                  print("PATCH ERREUR", e)
           PY
       - name: Enregistrer
         if: always()
         run: |
           git config user.name "sonde[bot]"; git config user.email "sonde@users.noreply.github.com"
-          git add sonde && git commit -m "Pages Tickeasy (3)" && git push
+          git add sonde && git commit -m "Pages Tickeasy (4)" && git push
