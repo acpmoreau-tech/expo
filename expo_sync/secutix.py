@@ -7,6 +7,8 @@ La page d'un produit « timeslotpass » contient :
   chacun marqué disponible (`available`), peu de places (`limited`) ou complet (`sold_out`).
 
 On lit le calendrier, puis le détail heure par heure des 30 prochains jours (hors jours complets).
+Option `exclure` d'une boutique : mots qui écartent un billet d'après son titre, son lieu ou son adresse (ex. sites hors
+Paris du Musée de la Marine, anniversaires).
 On ne lit que des pages publiques, une fois par jour, en respectant robots.txt, avec 1 s entre deux pages.
 Aux heures chargées, certaines boutiques renvoient vers une file d'attente SecuTix (autre serveur) :
 on ne la contourne pas, la boutique est ignorée pour la journée et signalée.
@@ -184,6 +186,7 @@ def collect(boutiques: list[dict], existants: list[Item] | None = None, pause: f
             continue
         base = b["base"].rstrip("/")
         generaux: list[Item] = []  # billet unique donnant accès à toutes les expositions du lieu
+        exclure = [fold(m) for m in b.get("exclure", [])]  # billets hors sujet (autre ville, anniversaires…)
         try:
             rp = _robots(base)
             catalogue = _get(base + b["catalogue"])
@@ -194,7 +197,7 @@ def collect(boutiques: list[dict], existants: list[Item] | None = None, pause: f
                 time.sleep(pause)
                 page = _get(base + path)
                 item, jours = parse_product(page, base=base, product_id=pid, lieu_defaut=b["lieu"])
-                if not jours:
+                if not jours or any(m in fold(f"{item.titre} {item.lieu} {item.adresse}") for m in exclure):
                     continue
                 fiche = rattacher(item.titre, item.lieu, f"productId={pid}", existants)
                 if fiche:  # créneaux portés par la fiche open data

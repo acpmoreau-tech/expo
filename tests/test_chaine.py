@@ -128,12 +128,12 @@ def horaires_secutix(jour: date, horaires: list[tuple[str, str]]) -> str:
             f'<div id="timeSlotsContainer"><ul class="semantic-no-styling">{lignes}</ul></div>')
 
 
-def page_secutix(nom: str = "Kandinsky", jours=None, selection=None, horaires=None) -> str:
+def page_secutix(nom: str = "Kandinsky", jours=None, selection=None, horaires=None, lieu="Centre Pompidou") -> str:
     jours = jours or [(_jour(-1), "GOOD"), (_jour(0), "SOLD_OUT"), (_jour(2), "GOOD"), (_jour(4), "LOW"),
                       (_jour(20), "GOOD")]
     cal = ",".join(f"{{\n\t\tperformanceDate:'{d:%d.%m.%Y}',\n\t\tnumPerformances:{n + 3},\n\t\t"
                    f"availability:'{a}',\n\t\tadvantage:false}}" for n, (d, a) in enumerate(jours))
-    evenement = {"@type": "Event", "name": nom, "location": {"name": "Centre Pompidou",
+    evenement = {"@type": "Event", "name": nom, "location": {"name": lieu,
                  "address": "Place Georges-Pompidou, 75004 Paris"}, "image": ["https://exemple.test/k.jpg"],
                  "description": "Rétrospective."}
     selection = selection or _jour(2)
@@ -240,7 +240,7 @@ class ChaineComplete(unittest.TestCase):
                        "Grand Palais"]}), encoding="utf-8")
         (self.racine / "config" / "billetteries.json").write_text(json.dumps({"secutix": [
             {"nom": "Centre Pompidou", "base": POMPIDOU, "catalogue": "/list/otherProducts", "lieu": "Centre Pompidou",
-             "actif": True, "billet_general": "Kandinsky"},
+             "actif": True, "billet_general": "Kandinsky", "exclure": ["anniversaire", "château de brest"]},
             {"nom": "Boutique désactivée", "base": "https://desactivee.test", "catalogue": "/x", "lieu": "?",
              "actif": False},
         ], "mad": {"nom": "Musée des Arts Décoratifs", "base": MAD, "catalogue": "/catalogue-billetterie",
@@ -290,6 +290,8 @@ class ChaineComplete(unittest.TestCase):
             return (b'<a href="/selection/timeslotpass?productId=501">Kandinsky</a>'
                     b'<a href="/selection/timeslotpass?productId=502">Atelier</a>'
                     b'<a href="/selection/timeslotpass?productId=503">Kandinsky (autre p\xc3\xa9riode)</a>'
+                    b'<a href="/selection/timeslotpass?productId=504">Anniversaire</a>'
+                    b'<a href="/selection/timeslotpass?productId=505">Brest</a>'
                     b'<a href="/selection/timeslotpass?productId=999">Interdit par robots.txt</a>')
         if url == f"{POMPIDOU}/selection/timeslotpass?productId=501":
             return page_secutix().encode()
@@ -300,6 +302,10 @@ class ChaineComplete(unittest.TestCase):
         if url == f"{POMPIDOU}/selection/timeslotpass?productId=503":  # même billet, autre période
             return page_secutix(jours=[(_jour(30), "GOOD")], selection=_jour(30),
                                 horaires=[("10:00", "available")]).encode()
+        if url == f"{POMPIDOU}/selection/timeslotpass?productId=504":  # exclu par la configuration (titre)
+            return page_secutix("Anniversaire 6-12 ans - Les pirates", jours=[(_jour(2), "GOOD")]).encode()
+        if url == f"{POMPIDOU}/selection/timeslotpass?productId=505":  # exclu par la configuration (lieu)
+            return page_secutix("Billet d'entrée", jours=[(_jour(2), "GOOD")], lieu="Château de Brest").encode()
         if url == f"{POMPIDOU}/selection/timeslotpass?productId=502":
             return page_secutix("Atelier famille", jours=[(_jour(1), "GOOD")], selection=_jour(1),
                                 horaires=[("15:00", "available")]).encode()
@@ -501,6 +507,10 @@ class ChaineComplete(unittest.TestCase):
         self.assertEqual(creneaux, sorted(creneaux, key=lambda c: c[1]))
         # robots.txt respecté, boutique désactivée jamais appelée, pas d'appel Notion en aperçu.
         self.assertFalse(any("productId=999" in u or "desactivee" in u or "notion" in u for u in self.requetes))
+        # Billets exclus par la configuration (titre ou lieu) : ni fiche, ni créneaux, ni détail horaire.
+        self.assertFalse(any(i["id"].endswith((":504", ":505")) for i in d["items"]))
+        self.assertFalse(any(c[0].endswith((":504", ":505")) for c in creneaux))
+        self.assertFalse(any(re.search(r"productId=50[45]&", u) for u in self.requetes))
         # Pas de détail horaire demandé pour un jour complet, passé ou au-delà de 30 jours.
         for jour in (_jour(-1), _jour(0)):
             self.assertNotIn(f"productId=501&date={jour:%d.%m.%Y}", " ".join(self.requetes))
