@@ -1,0 +1,35 @@
+name: Sonde (essai ponctuel)
+on:
+  push:
+    branches: ["claude/sonde-billetteries-lecteur-*"]
+permissions:
+  contents: read
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Open data + Télérama (réel)
+        run: |
+          python3 - <<'PY'
+          import json
+          from expo_sync import opendata, critiques
+          lieux = json.load(open("config/lieux.json"))["lieux"]
+          items, slots = opendata.collect(lieux)
+          memo = {}
+          err = critiques.collect(json.load(open("config/critiques.json")), items, memo)
+          notees = [c for c in memo.values() if c.get("note") is not None]
+          print("ERREURS", err)
+          print("CRITIQUES LUES", len(memo), "NOTEES", len(notees), "FICHES", len(items))
+          relies = set()
+          for it in items:
+              for c in it.critiques:
+                  relies.add(c["url"]); print(f"RELIEE {c['note']}/5 | {it.lieu[:35]:35} | {it.titre[:55]}")
+          for u, c in memo.items():
+              if c.get("note") is not None and u not in relies:
+                  print(f"NON RELIEE {c['note']}/5 | {c['lieu'][:35]:35} | {c['titre'][:55]} | {c.get('debut')}→{c.get('fin')}")
+          PY
