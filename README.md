@@ -14,7 +14,7 @@ Chaque matin, GitHub Actions (`.github/workflows/sync.yml`) lance `python -m exp
    filtré sur la liste blanche de lieux `config/lieux.json` ;
 2. lit les créneaux réels des billetteries listées dans `config/billetteries.json` et les rattache aux
    fiches open data qu'il reconnaît (même lien de réservation, ou même lieu et titre proche) :
-   - SecuTix (Centre Pompidou, Paris Musées, Bourse de Commerce, Muséum, Musée de l'Homme) : disponibilité
+   - SecuTix (Centre Pompidou, Paris Musées, Bourse de Commerce, Muséum, Musée de l'Homme, Picasso, Institut du Monde Arabe, Musée de la Marine) : disponibilité
      par jour, et heure par heure sur les 30 prochains jours ;
    - Musée des Arts Décoratifs : places restantes exactes par horaire sur 30 jours ;
    - Grand Palais : places restantes par jour ;

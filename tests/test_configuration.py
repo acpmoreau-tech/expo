@@ -48,5 +48,20 @@ class ConfigurationBilletteries(unittest.TestCase):
             noms.add(b["nom"])
         self.assertTrue({"Musée d'Orsay", "Musée de l'Orangerie", "Musée de l'Air et de l'Espace"} <= noms)
 
+    def test_boutiques_secutix(self):
+        config = json.loads((RACINE / "config" / "billetteries.json").read_text(encoding="utf-8"))
+        noms = set()
+        for b in config["secutix"]:
+            for champ in ("nom", "base", "catalogue", "lieu", "actif"):
+                self.assertIn(champ, b, b.get("nom"))
+            self.assertTrue(b["base"].startswith("https://"), b["nom"])
+            self.assertIsInstance(b.get("exclure", []), list, b["nom"])
+            noms.add(b["nom"])
+        self.assertTrue({"Musée Picasso", "Institut du Monde Arabe", "Musée de la Marine"} <= noms)
+        marine = next(b for b in config["secutix"] if b["nom"] == "Musée de la Marine")
+        # Les sites hors Paris du musée (Brest, Port-Louis, Toulon, Rochefort) sont écartés.
+        for ville in ("Brest", "Port-Louis", "Toulon", "Rochefort"):
+            self.assertTrue(any(ville.lower() in m.lower() for m in marine["exclure"]), ville)
+
 if __name__ == "__main__":
     unittest.main()

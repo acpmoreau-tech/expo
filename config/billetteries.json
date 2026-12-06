@@ -1,5 +1,5 @@
 {
-  "_commentaire": "Billetteries lues chaque matin pour les créneaux réels. SecuTix : chaque boutique est parcourue via sa page catalogue ; seuls les produits à créneaux (timeslotpass) sont retenus, avec le détail heure par heure des 30 prochains jours. 'mad' : Musée des Arts Décoratifs (places exactes par horaire). 'grandpalais' : places restantes par jour, pour les fiches open data dont la page est sur grandpalais.fr. 'billet_general' : billet unique du lieu dont les créneaux valent pour toutes ses expositions sans billet propre. 'actif: false' désactive une source sans la supprimer. 'sans_lecture' : lieux dont la billetterie ne peut pas être lue ('lieu' = morceau du nom du lieu ; raison 'protegee' = protection anti-robots, à ne pas contourner ; 'non_lue' = format pas encore pris en charge) ; l'application affiche un bouton « Voir les créneaux » vers 'url', ou à défaut vers le lien de réservation de la fiche. 'seetickets' : billetteries See Tickets « billetterie5 » (Orsay, Orangerie) ; rubriques et sous-rubriques parcourues, billets dont l'adresse contient un mot de 'exclure' ignorés ; lisibles depuis GitHub Actions seulement.",
+  "_commentaire": "Billetteries lues chaque matin pour les créneaux réels. SecuTix : chaque boutique est parcourue via sa page catalogue ; seuls les produits à créneaux (timeslotpass) sont retenus, avec le détail heure par heure des 30 prochains jours. 'mad' : Musée des Arts Décoratifs (places exactes par horaire). 'grandpalais' : places restantes par jour, pour les fiches open data dont la page est sur grandpalais.fr. 'billet_general' : billet unique du lieu dont les créneaux valent pour toutes ses expositions sans billet propre. 'exclure' (SecuTix) : billets écartés si leur titre, lieu ou adresse contient un de ces mots (ex. sites hors Paris). 'actif: false' désactive une source sans la supprimer. 'sans_lecture' : lieux dont la billetterie ne peut pas être lue ('lieu' = morceau du nom du lieu ; raison 'protegee' = protection anti-robots, à ne pas contourner ; 'non_lue' = format pas encore pris en charge) ; l'application affiche un bouton « Voir les créneaux » vers 'url', ou à défaut vers le lien de réservation de la fiche. 'seetickets' : billetteries See Tickets « billetterie5 » (Orsay, Orangerie) ; rubriques et sous-rubriques parcourues, billets dont l'adresse contient un mot de 'exclure' ignorés ; lisibles depuis GitHub Actions seulement.",
   "secutix": [
     {
       "nom": "Centre Pompidou",
@@ -38,6 +38,41 @@
       "lieu": "Musée de l'Homme",
       "actif": true,
       "billet_general": "Billet Musée + Expositions"
+    },
+    {
+      "nom": "Musée Picasso",
+      "base": "https://billetterie.museepicassoparis.fr",
+      "catalogue": "/list/otherProducts?lang=fr",
+      "lieu": "Musée Picasso",
+      "actif": true
+    },
+    {
+      "nom": "Institut du Monde Arabe",
+      "base": "https://billetterie.imarabe.org",
+      "catalogue": "/list/otherProducts?lang=fr",
+      "lieu": "Institut du Monde Arabe",
+      "actif": true,
+      "exclure": [
+        "enseignants"
+      ]
+    },
+    {
+      "nom": "Musée de la Marine",
+      "base": "https://billetterie.musee-marine.fr",
+      "catalogue": "/list/otherProducts?lang=fr",
+      "lieu": "Musée national de la Marine",
+      "actif": true,
+      "exclure": [
+        "anniversaire",
+        "Brest",
+        "Port-Louis",
+        "Port Louis",
+        "Toulon",
+        "Monsenergue",
+        "Rochefort",
+        "Gallissonnière"
+      ],
+      "_note": "La boutique vend aussi les billets des sites de Brest, Port-Louis, Toulon et Rochefort : écartés par leur lieu ou adresse (essai du 2026-12-06)."
     }
   ],
   "mad": {

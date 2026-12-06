@@ -58,7 +58,9 @@ jours ou semaines). Une **section enfants** liste les ateliers et visites pour e
   7 jours avant le 2026-12-06).
   Redirection vers un autre serveur = file d'attente SecuTix (`peak34-2.secutix.com`, Paris Musées aux heures
   chargées) : jamais suivie, boutique ignorée pour la journée et signalée. Respecte robots.txt, 1 s entre requêtes.
-  Boutiques dans `config/billetteries.json` (Pompidou, Paris Musées, Bourse de Commerce, Muséum, Musée de l'Homme).
+  Boutiques dans `config/billetteries.json` (Pompidou, Paris Musées, Bourse de Commerce, Muséum, Musée de l'Homme ;
+  Picasso, Institut du Monde Arabe, Musée de la Marine ajoutés le 2026-12-06). Option `exclure` : mots qui écartent
+  un billet d'après son titre ou son lieu (sites hors Paris de la Marine, anniversaires).
   Un même titre publié sous plusieurs `productId` (une période chacun) = une seule fiche. Option `billet_general`
   (Bourse de Commerce, Musée de l'Homme) : les créneaux du billet unique sont recopiés sur les expositions
   open data du même lieu qui n'ont pas de billet propre.
