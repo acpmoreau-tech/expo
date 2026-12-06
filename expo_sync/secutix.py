@@ -6,7 +6,7 @@ La page d'un produit « timeslotpass » contient :
 - la liste des horaires d'une journée (première date disponible, ou celle demandée avec `&date=JJ.MM.AAAA`),
   chacun marqué disponible (`available`), peu de places (`limited`) ou complet (`sold_out`).
 
-On lit le calendrier, puis le détail heure par heure des 7 prochains jours (hors jours complets).
+On lit le calendrier, puis le détail heure par heure des 30 prochains jours (hors jours complets).
 On ne lit que des pages publiques, une fois par jour, en respectant robots.txt, avec 1 s entre deux pages.
 Aux heures chargées, certaines boutiques renvoient vers une file d'attente SecuTix (autre serveur) :
 on ne la contourne pas, la boutique est ignorée pour la journée et signalée.
@@ -26,7 +26,7 @@ from . import http
 from .model import PARIS, Item, Slot, classer, completer_lieu, fold, lieu_proche, rattacher, strip_html
 
 BROWSER_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36"
-JOURS_HORAIRES = 7  # détail heure par heure sur les 7 prochains jours
+JOURS_HORAIRES = 30  # détail heure par heure sur les 30 prochains jours (une page par jour non complet)
 
 DISPO = {
     "GOOD": "Disponible",

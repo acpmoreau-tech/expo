@@ -265,6 +265,8 @@ class ChaineComplete(unittest.TestCase):
             return page_secutix().encode()
         if url == f"{POMPIDOU}/selection/timeslotpass?productId=501&date={_jour(4):%d.%m.%Y}":
             return page_secutix(selection=_jour(4), horaires=[("14:00", "limited")]).encode()
+        if url == f"{POMPIDOU}/selection/timeslotpass?productId=501&date={_jour(20):%d.%m.%Y}":
+            return page_secutix(selection=_jour(20), horaires=[("16:00", "available")]).encode()
         if url == f"{POMPIDOU}/selection/timeslotpass?productId=503":  # même billet, autre période
             return page_secutix(jours=[(_jour(30), "GOOD")], selection=_jour(30),
                                 horaires=[("10:00", "available")]).encode()
@@ -295,7 +297,8 @@ class ChaineComplete(unittest.TestCase):
         activite = params.get("activite_id")
         if url == f"{MAD}/webservices/ws-dates-for-activite":
             if activite == 731:
-                return json.dumps([386, False, str(_jour(1)), str(_jour(-2)), str(_jour(12)), "2099-01-01"]).encode()
+                return json.dumps([386, False, str(_jour(1)), str(_jour(-2)), str(_jour(12)), str(_jour(40)),
+                                   "2099-01-01"]).encode()
             return json.dumps([12, False, str(_jour(2))]).encode()
         if url == f"{MAD}/webservices/ws-seances-for-date":
             jour = date.fromisoformat(params["date-seance"].replace("/", "-"))
@@ -372,15 +375,17 @@ class ChaineComplete(unittest.TestCase):
         self.assertEqual((visite["lat"], visite["arrondissement"]), (48.8631, "75001"))  # repris de l'open data
 
         creneaux = [(c["item"], c["debut"], c["dispo"], c.get("places")) for c in d["creneaux"]]
-        # SecuTix : jour complet sans détail ; dans les 7 jours, le détail heure par heure remplace le résumé du jour.
+        # SecuTix : jour complet sans détail ; dans les 30 jours, le détail heure par heure remplace le résumé du jour.
         self.assertIn((kandinsky, _jour(0).isoformat(), "Complet", None), creneaux)
         self.assertEqual([c[1:3] for c in creneaux if c[0] == kandinsky and c[1].startswith(str(_jour(2)))],
                          [(f"{_jour(2)}T10:00", "Disponible"), (f"{_jour(2)}T10:30", "Peu de places"),
                           (f"{_jour(2)}T11:00", "Complet")])
         self.assertIn((kandinsky, f"{_jour(4)}T14:00", "Peu de places", None), creneaux)
         self.assertNotIn((kandinsky, _jour(4).isoformat(), "Peu de places", None), creneaux)
-        self.assertIn((kandinsky, _jour(20).isoformat(), "Disponible", None), creneaux)  # au-delà de 7 jours
+        self.assertIn((kandinsky, f"{_jour(20)}T16:00", "Disponible", None), creneaux)
+        self.assertNotIn((kandinsky, _jour(20).isoformat(), "Disponible", None), creneaux)
         # Même billet publié sous un autre numéro (autre période) : une seule fiche, dates prolongées.
+        # Au-delà de 30 jours : résumé du jour seulement.
         self.assertIn((kandinsky, _jour(30).isoformat(), "Disponible", None), creneaux)
         self.assertNotIn(_jour(-1).isoformat(), [c[1] for c in creneaux])
         self.assertIn(("qfap:1006", f"{_jour(1)}T15:00", "Disponible", None), creneaux)
@@ -388,10 +393,11 @@ class ChaineComplete(unittest.TestCase):
         self.assertIn(("qfap:1009", f"{_jour(2)}T10:30", "Peu de places", None), creneaux)
         self.assertIn(("qfap:1009", _jour(0).isoformat(), "Complet", None), creneaux)
         self.assertNotIn(("qfap:1006", f"{_jour(2)}T10:30", "Peu de places", None), creneaux)
-        # MAD : places exactes par horaire dans les 7 jours ; dates lointaines sans détail.
+        # MAD : places exactes par horaire dans les 30 jours ; dates plus lointaines sans détail.
         self.assertEqual([c[1:] for c in creneaux if c[0] == "qfap:1007"], [
             (f"{_jour(1)}T11:00", "Disponible", 38), (f"{_jour(1)}T11:30", "Peu de places", 3),
-            (f"{_jour(1)}T12:00", "Complet", 0), (_jour(12).isoformat(), "Inconnue", None)])
+            (f"{_jour(1)}T12:00", "Complet", 0), (f"{_jour(12)}T14:00", "Disponible", 15),
+            (_jour(40).isoformat(), "Inconnue", None)])
         self.assertIn((visite_mad, f"{_jour(2)}T14:00", "Disponible", 15), creneaux)
         # Grand Palais : places restantes par jour.
         self.assertEqual([c[1:] for c in creneaux if c[0] == "qfap:1008"], [
@@ -403,8 +409,8 @@ class ChaineComplete(unittest.TestCase):
         self.assertEqual(creneaux, sorted(creneaux, key=lambda c: c[1]))
         # robots.txt respecté, boutique désactivée jamais appelée, pas d'appel Notion en aperçu.
         self.assertFalse(any("productId=999" in u or "desactivee" in u or "notion" in u for u in self.requetes))
-        # Pas de détail horaire demandé pour un jour complet, passé ou au-delà de 7 jours.
-        for jour in (_jour(-1), _jour(0), _jour(20)):
+        # Pas de détail horaire demandé pour un jour complet, passé ou au-delà de 30 jours.
+        for jour in (_jour(-1), _jour(0)):
             self.assertNotIn(f"productId=501&date={jour:%d.%m.%Y}", " ".join(self.requetes))
 
     def test_file_d_attente_signalee_sans_bloquer_les_autres_sources(self):

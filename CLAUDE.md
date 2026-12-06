@@ -54,7 +54,8 @@ jours ou semaines). Une **section enfants** liste les ateliers et visites pour e
 - `secutix.py` : lit les pages produit `/selection/timeslotpass?productId=…` des boutiques SecuTix ; le HTML
   contient `calendarConfiguration` (par date : `numPerformances`, `availability` GOOD/…), un JSON-LD Event et
   la liste des horaires d'une journée (`timeslot_simple_container available|limited|sold_out`). Le détail
-  heure par heure des 7 prochains jours est lu avec `&date=JJ.MM.AAAA` (jours non complets seulement).
+  heure par heure des 30 prochains jours est lu avec `&date=JJ.MM.AAAA` (jours non complets seulement ;
+  7 jours avant le 2026-12-06).
   Redirection vers un autre serveur = file d'attente SecuTix (`peak34-2.secutix.com`, Paris Musées aux heures
   chargées) : jamais suivie, boutique ignorée pour la journée et signalée. Respecte robots.txt, 1 s entre requêtes.
   Boutiques dans `config/billetteries.json` (Pompidou, Paris Musées, Bourse de Commerce, Muséum, Musée de l'Homme).
@@ -64,7 +65,7 @@ jours ou semaines). Une **section enfants** liste les ateliers et visites pour e
   d'attente) : 6 min, 204 fiches, 2 323 créneaux.
 - `mad.py` (2026-12-05) : Musée des Arts Décoratifs. Catalogue `/catalogue-billetterie` → `/detail-activite/…`
   (`ACTIVITE_ID`, `CAISSE_ID`, balises og:) → services web publics `ws-dates-for-activite` et
-  `ws-seances-for-date` (places exactes par horaire, 7 jours ; dates suivantes « Inconnue »).
+  `ws-seances-for-date` (places exactes par horaire, 30 jours ; dates suivantes « Inconnue »).
 - `grandpalais.py` (2026-12-05) : pour les fiches open data dont la page est sur grandpalais.fr, lien
   `/fr/ticketing/start?eventId=pNNN&offerTypeId=1` (redirection lue sans être suivie, cookie de session) →
   `/fr/billetterie/creneaux/pNNN/1`, réglages Drupal `days` (places par jour). Peut répondre 503 aux heures chargées.
@@ -92,6 +93,9 @@ jours ou semaines). Une **section enfants** liste les ateliers et visites pour e
   réseau d'abord), `manifest.webmanifest` + `icons/` (PWA installable), Leaflet 1.9.4 copié dans `vendor/leaflet/`,
   `_headers` (noindex, pas de cache sur `data/`).
 - Onglets Expos / Enfants / Carte / Agenda / Favoris ; filtres mémorisés dans `localStorage`.
+- Créneaux (fiche et agenda, 2026-12-06) : une ligne par jour ; ≤ 3 horaires libres affichés sur la ligne, sinon
+  résumé « N horaires libres, de … à … » qui déplie une grille des heures. « Créneaux libres » masque les jours
+  complets dans l'agenda ; une ouverture de l'agenda officiel n'est pas proposée un jour complet en billetterie.
 - Favoris et « à voir » stockés dans le navigateur (par appareil) — **pas synchronisés avec Notion** ; les alertes
   e-mail utilisent toujours les favoris Notion. Piste : fonction Cloudflare Pages côté serveur écrivant dans Notion.
 - Déploiement : projet Cloudflare **Workers** « expo » (assets statiques, créé par l'utilisateur via Workers & Pages)

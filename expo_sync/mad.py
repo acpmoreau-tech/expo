@@ -3,7 +3,7 @@
 La boutique publie un catalogue d'activités (`/detail-activite/…`). La page d'une activité donne son
 identifiant (`ACTIVITE_ID`, `CAISSE_ID`) ; deux services web publics, ceux qu'utilise la page elle-même,
 donnent ensuite les dates ouvertes à la vente, puis les séances d'une date avec le nombre exact de places
-restantes. On lit le détail des 7 prochains jours ; les dates suivantes sont notées « à vérifier ».
+restantes. On lit le détail des 30 prochains jours ; les dates suivantes sont notées « à vérifier ».
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ from . import http
 from .model import PARIS, Item, Slot, classer, completer_lieu, rattacher, strip_html
 
 BROWSER_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36"
-JOURS_HORAIRES = 7
+JOURS_HORAIRES = 30
 HORIZON_JOURS = 60
 PEU_DE_PLACES = 5  # à partir de combien de places restantes on affiche « Peu de places »
 

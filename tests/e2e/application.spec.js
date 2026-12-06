@@ -42,7 +42,8 @@ test.describe("Onglet Expos", () => {
     await expect(monet.locator(".lieu")).toHaveText("Musée de l'Orangerie · 1er");
 
     const pompidou = carteNommee(page, "Kandinsky en temps réel");
-    // Prochain horaire non complet relevé sur la billetterie (demain 14 h).
+    // Prochain horaire non complet relevé sur la billetterie (demain 14 h) : l'ouverture de 11 h annoncée
+    // par l'agenda officiel aujourd'hui est ignorée, car la billetterie est complète ce jour-là.
     await expect(pompidou.locator(".statut")).toHaveText("Dans 28 h (ven. 11 déc. 14h00)");
     await expect(pompidou.locator(".badges")).toContainText("Créneaux en temps réel");
     await expect(pompidou.locator(".badges")).toContainText("Réservation obligatoire");
@@ -120,19 +121,34 @@ test.describe("Fiche détaillée", () => {
     await expect(fiche).toBeVisible();
     await expect(fiche.getByRole("heading", { name: "Kandinsky en temps réel" })).toBeVisible();
     await expect(fiche.getByRole("link", { name: "Réserver" })).toHaveAttribute("href", "https://exemple.test/pompidou");
-    const creneaux = fiche.locator(".liste-creneaux li");
-    await expect(creneaux).toHaveCount(5);
+    // Une seule ligne par jour, quel que soit le nombre d'horaires.
+    const creneaux = fiche.locator(".liste-creneaux > li");
+    await expect(creneaux).toHaveCount(4);
     await expect(creneaux.nth(0)).toContainText("jeu. 10 déc.");
     await expect(creneaux.nth(0)).toContainText("Complet");
-    // Horaires avec places restantes quand la billetterie les donne.
-    await expect(creneaux.nth(1)).toContainText("ven. 11 déc. 14h00");
-    await expect(creneaux.nth(1)).toContainText("Disponible · 12 places");
-    await expect(creneaux.nth(2)).toContainText("Peu de places · 1 place");
-    await expect(creneaux.nth(3)).toContainText("Complet");
-    await expect(creneaux.nth(3)).not.toContainText("place");
-    await expect(creneaux.nth(4)).toContainText("sam. 12 déc. · 6 séances");
-    await expect(creneaux.nth(4)).toContainText("Disponible");
+    // 3 horaires libres ou moins : affichés sur la ligne, places restantes additionnées.
+    await expect(creneaux.nth(1).locator(".jour-texte")).toHaveText("ven. 11 déc. · 14h00 · 15h00");
+    await expect(creneaux.nth(1).locator(".dispo").first()).toHaveText("Disponible · 13 places");
+    await expect(creneaux.nth(1).locator(".grille-heures")).toHaveCount(0);
+    await expect(creneaux.nth(2)).toContainText("sam. 12 déc. · 6 séances");
+    await expect(creneaux.nth(2)).toContainText("Disponible");
+    // Plus de 3 horaires libres : résumé, puis grille des heures au toucher.
+    const lundi = creneaux.nth(3);
+    await expect(lundi.locator(".jour-texte")).toHaveText("lun. 14 déc. · 10 horaires libres, de 13h00 à 17h30");
+    await expect(lundi.locator(".dispo").first()).toHaveText("Disponible");
+    const grille = lundi.locator(".grille-heures");
+    await expect(grille).toBeHidden();
+    await lundi.locator("summary").click();
+    await expect(grille).toBeVisible();
+    await expect(grille.locator(".heure")).toHaveCount(16);
+    await expect(grille.locator(".heure.ko")).toHaveCount(6);
+    await expect(grille.locator(".heure").first()).toHaveText("10h00");
+    await expect(grille.locator(".heure.ok").first()).toHaveText("13h00");
+    await lundi.locator("summary").click();
+    await expect(grille).toBeHidden();
     await expect(fiche).toContainText("Disponibilités relevées ce matin sur la billetterie officielle.");
+    // L'ouverture annoncée aujourd'hui n'est pas proposée : la billetterie est complète.
+    await expect(fiche).not.toContainText("Prochaines ouvertures");
     await fiche.getByRole("button", { name: "Fermer" }).click();
     await expect(fiche).toBeHidden();
   });
@@ -201,7 +217,12 @@ test.describe("Onglet Agenda", () => {
     const jour = (titre) => agenda.locator(`h3:text-is("${titre}") + ul`);
     await expect(jour("Aujourd'hui")).toContainText("Kandinsky en temps réel");
     await expect(jour("Aujourd'hui")).toContainText("Complet");
-    await expect(jour("Demain").locator("li", { hasText: "14h00" })).toContainText("Disponible · 12 places");
+    // Une ligne par fiche et par jour, avec les horaires libres.
+    const kandinskyDemain = jour("Demain").locator("li", { hasText: "Kandinsky en temps réel" });
+    await expect(kandinskyDemain).toHaveCount(1);
+    await expect(kandinskyDemain.locator(".quand")).toHaveText("14h00 · 15h00");
+    await expect(kandinskyDemain.locator(".dispo")).toHaveText("Disponible · 13 places");
+    await expect(jour("lundi 14 déc.").locator("li", { hasText: "Kandinsky" }).locator(".quand")).toHaveText("10 horaires");
     await expect(jour("samedi 12 déc.")).toContainText("Disponible");
     await expect(jour("samedi 12 déc.")).toContainText("Conférence sur Monet");
     await expect(jour("dimanche 13 déc.")).toContainText("14h00");
@@ -210,6 +231,16 @@ test.describe("Onglet Agenda", () => {
 
     await agenda.locator("li", { hasText: "Atelier modelage" }).click();
     await expect(page.locator("#fiche").getByRole("heading", { name: "Atelier modelage" })).toBeVisible();
+  });
+
+  test("« Créneaux libres » masque les jours complets", async ({ page }) => {
+    await ouvrir(page);
+    await onglet(page, "agenda").click();
+    await puce(page, "Créneaux libres").click();
+    const agenda = page.locator("#vue-agenda");
+    await expect(agenda.locator(`h3:text-is("Aujourd'hui") + ul`)).not.toContainText("séances");
+    await expect(agenda.locator(".dispo", { hasText: "Complet" })).toHaveCount(0);
+    await expect(agenda.locator(`h3:text-is("Demain") + ul`)).toContainText("Kandinsky en temps réel");
   });
 });
 
