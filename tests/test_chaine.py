@@ -237,6 +237,7 @@ class ChaineComplete(unittest.TestCase):
         self.export = self.racine / "site" / "data" / "expos.json"
         self.notion = FausseNotion()
         self.opendata_en_panne = False
+        self.pompidou_en_file = False
         self.emails: list[tuple[str, str, list[str]]] = []
         self.requetes: list[str] = []
         for cible, valeur in [
@@ -260,6 +261,8 @@ class ChaineComplete(unittest.TestCase):
             if self.opendata_en_panne:
                 raise RuntimeError("HTTP 503 sur opendata")
             return json.dumps(enregistrements_opendata()).encode()
+        if self.pompidou_en_file and url.startswith(POMPIDOU):
+            raise http.Redirection(url, "https://peak.test-secutix.com/pkpcontroller/selectqueue.do?q=1", "")
         if url == f"{POMPIDOU}/robots.txt":
             return b"User-agent: *\nDisallow: /selection/timeslotpass?productId=999\n"
         if url == f"{POMPIDOU}/list/otherProducts":
@@ -436,6 +439,32 @@ class ChaineComplete(unittest.TestCase):
         self.assertEqual(len(d["erreurs"]), 1)
         self.assertIn("secutix:billetterie.test-pompidou.fr:501", {i["id"] for i in d["items"]})
         self.assertFalse(any("peak.test-secutix" in u for u in self.requetes))
+
+    def test_billetterie_indisponible_garde_le_releve_precedent(self):
+        self.lancer("--dry-run")
+        avant = self.lire_export()
+        kandinsky = "secutix:billetterie.test-pompidou.fr:501"
+        def pompidou(d):
+            return sorted((c["item"], c["debut"], c["dispo"]) for c in d["creneaux"] if POMPIDOU in c.get("lien", ""))
+        self.assertTrue(pompidou(avant))
+
+        self.pompidou_en_file = True
+        self.lancer("--dry-run")
+        apres = self.lire_export()
+        self.assertEqual(apres["erreurs"], ["Centre Pompidou : file d'attente active, boutique ignorée aujourd'hui"])
+        # Les créneaux du relevé précédent sont gardés, datés de ce relevé ; la fiche propre à la billetterie aussi.
+        self.assertEqual(pompidou(apres), pompidou(avant))
+        self.assertTrue(all(c["releve"] == avant["genere"] for c in apres["creneaux"] if POMPIDOU in c.get("lien", "")))
+        self.assertIn(kandinsky, {i["id"] for i in apres["items"]})
+        self.assertTrue(next(i for i in apres["items"] if i["id"] == "qfap:1009")["tempsReel"])
+        # Les sources lues normalement ne portent pas de date de relevé.
+        self.assertFalse(any("releve" in c for c in apres["creneaux"] if "test-mad" in c.get("lien", "")))
+
+        # Relevé précédent trop ancien (plus de 3 jours) : rien n'est repris.
+        vieux = dict(avant, genere="2000-01-01T07:00")
+        self.export.write_text(json.dumps(vieux), encoding="utf-8")
+        self.lancer("--dry-run")
+        self.assertEqual(pompidou(self.lire_export()), [])
 
     def test_synchro_notion_complete_puis_idempotente(self):
         env = {"NOTION_TOKEN": "jeton-de-test", "GMAIL_USER": "moi@exemple.test", "GMAIL_APP_PASSWORD": "x"}

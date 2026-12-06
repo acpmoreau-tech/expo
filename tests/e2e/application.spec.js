@@ -133,6 +133,9 @@ test.describe("Fiche détaillée", () => {
     await expect(creneaux.nth(1).locator(".grille-heures")).toHaveCount(0);
     await expect(creneaux.nth(2)).toContainText("sam. 12 déc. · 6 séances");
     await expect(creneaux.nth(2)).toContainText("Disponible");
+    // Billetterie indisponible lors de la dernière synchro : disponibilité du relevé précédent, datée.
+    await expect(creneaux.nth(2).locator(".releve")).toHaveText("Relevé du mer. 9 déc. à 06h30");
+    await expect(creneaux.nth(1).locator(".releve")).toHaveCount(0);
     // Plus de 3 horaires libres : résumé, puis grille des heures au toucher.
     const lundi = creneaux.nth(3);
     await expect(lundi.locator(".jour-texte")).toHaveText("lun. 14 déc. · 10 horaires libres, de 13h00 à 17h30");

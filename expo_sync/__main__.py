@@ -15,6 +15,7 @@ import argparse
 import json
 import os
 import sys
+import urllib.parse
 from dataclasses import asdict
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -33,6 +34,16 @@ NOTION_JOURS_CRENEAUX = 14  # Notion reçoit le résumé par jour des 14 prochai
 
 def load_json(path: Path, default):
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else default
+
+
+def hotes_en_erreur(billetteries: dict, erreurs: list[str]) -> set[str]:
+    """Serveurs des billetteries qui n'ont pas pu être lues aujourd'hui (d'après le nom en tête de l'erreur)."""
+    sources = list(billetteries.get("secutix", [])) + [billetteries.get(k) for k in ("mad", "grandpalais", "seetickets")]
+    hotes = set()
+    for b in sources:
+        if isinstance(b, dict) and b.get("nom") and b.get("base") and any(e.startswith(b["nom"]) for e in erreurs):
+            hotes.add(urllib.parse.urlsplit(b["base"]).netloc)
+    return hotes
 
 
 def collect():
@@ -64,7 +75,8 @@ def main() -> int:
         print(f"  ! {e}")
 
     if items:  # on ne remplace pas les données de l'application par un export vide
-        taille = export.write(EXPORT_WEB, items, slots, erreurs)
+        hotes = hotes_en_erreur(load_json(ROOT / "config" / "billetteries.json", {}), erreurs)
+        taille = export.write(EXPORT_WEB, items, slots, erreurs, hotes)
         print(f"Export application web : {EXPORT_WEB.relative_to(ROOT)} ({taille // 1024} Ko)")
 
     if args.dry_run:

@@ -396,7 +396,8 @@ function ligneJour(j) {
   if (!j.horaires.length) detail = j.resume.seances ? ` · ${texteSeances(j.resume.seances)}` : "";
   else if (heures.length && heures.length <= MAX_HEURES_EN_LIGNE) detail = heures.map((c) => ` · ${fmtHeure(c.debut)}`).join("");
   else if (heures.length) detail = ` · ${heures.length} horaires ${j.libres.length ? "libres" : ""}, de ${fmtHeure(heures[0].debut)} à ${fmtHeure(heures[heures.length - 1].debut)}`.replace(" ,", ",");
-  const ligne = `<span class="jour-texte">${fmtJour(j.jour)}${detail}</span>
+  const releve = (j.resume || j.horaires[0] || {}).releve;
+  const ligne = `<span class="jour-texte">${fmtJour(j.jour)}${detail}${releve ? `<small class="releve">Relevé du ${fmtJour(releve)} à ${fmtHeure(releve)}</small>` : ""}</span>
     <span class="dispo ${classeDispo(j.dispo)}">${esc(libelleDispo(j, "À vérifier"))}</span>`;
   if (heures.length <= MAX_HEURES_EN_LIGNE) return `<li><div class="ligne-jour">${ligne}</div></li>`;
   const grille = j.horaires.map((c) => `<span class="heure ${classeDispo(c.dispo)}" title="${esc(libelleDispo(c, "À vérifier"))}">${fmtHeure(c.debut)}</span>`).join("");
