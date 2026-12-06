@@ -65,10 +65,54 @@ function fmtDuree(min) {
 
 function creneauxDe(item) { return etat.donnees.parItem.get(item.id) || []; }
 
+const LIBRE = new Set(["Disponible", "Peu de places"]);
+const MAX_HEURES_EN_LIGNE = 3; // au-delà, la ligne du jour résume et la grille des heures se déplie
+
+// Créneaux regroupés par jour (à partir d'aujourd'hui, horaires déjà passés exclus) :
+// [{ jour, horaires, resume, libres, dispo, places }]. `dispo` est l'état de la journée.
+function joursDe(item, now) {
+  const today = now.slice(0, 10);
+  const parJour = new Map();
+  for (const c of creneauxDe(item)) {
+    const jour = c.debut.slice(0, 10);
+    if (jour < today || (c.debut.length > 10 && c.debut < now)) continue;
+    if (!parJour.has(jour)) parJour.set(jour, { jour, horaires: [], resume: null });
+    const j = parJour.get(jour);
+    if (c.debut.length > 10) j.horaires.push(c); else j.resume = c;
+  }
+  const jours = [];
+  for (const j of parJour.values()) {
+    if (j.horaires.length) {
+      j.horaires.sort((a, b) => (a.debut < b.debut ? -1 : 1));
+      j.libres = j.horaires.filter((c) => LIBRE.has(c.dispo));
+      const connus = j.horaires.filter((c) => c.dispo !== "Inconnue").length;
+      if (!connus) j.dispo = "Inconnue";
+      else if (!j.libres.length) j.dispo = "Complet";
+      // Peu d'horaires encore libres dans la journée, ou seulement des horaires presque complets.
+      else if (!j.libres.some((c) => c.dispo === "Disponible") || j.libres.length / connus < 0.25) j.dispo = "Peu de places";
+      else j.dispo = "Disponible";
+      const avecPlaces = j.libres.filter((c) => c.places != null);
+      j.places = avecPlaces.length ? avecPlaces.reduce((n, c) => n + c.places, 0) : null;
+    } else {
+      j.libres = [];
+      j.dispo = j.resume.dispo;
+      j.places = j.resume.places ?? null;
+    }
+    jours.push(j);
+  }
+  return jours.sort((a, b) => (a.jour < b.jour ? -1 : 1));
+}
+
+// Heures montrées pour une journée : les horaires libres, ou tous si leur disponibilité est inconnue.
+function heuresAMontrer(j) { return j.libres.length ? j.libres : j.dispo === "Inconnue" ? j.horaires : []; }
+
 // Prochaine possibilité de visite : ouverture en cours ou à venir, ou créneau non complet.
+// Une ouverture n'est pas proposée un jour où la billetterie est complète.
 function prochaine(item, now) {
   const today = now.slice(0, 10);
+  const complets = new Set(joursDe(item, now).filter((j) => j.dispo === "Complet").map((j) => j.jour));
   for (const [debut, fin] of item.ouvertures || []) {
+    if (complets.has(debut.slice(0, 10))) continue;
     if ((fin || debut) > now) return { debut, fin, enCours: debut <= now };
   }
   for (const c of creneauxDe(item)) {
@@ -104,10 +148,7 @@ function visitableAujourdhui(item, now) {
 }
 function joursAvantFermeture(item, now) { return item.fin ? joursEntre(now.slice(0, 10), item.fin) : null; }
 function estEnfants(item) { return !["Exposition", "Événement"].includes(item.type) || !!item.enfants; }
-function aCreneauxLibres(item, now) {
-  const today = now.slice(0, 10);
-  return creneauxDe(item).some((c) => (c.dispo === "Disponible" || c.dispo === "Peu de places") && c.debut.slice(0, 10) >= today);
-}
+function aCreneauxLibres(item, now) { return joursDe(item, now).some((j) => LIBRE.has(j.dispo)); }
 
 /* ---------- Filtres ---------- */
 
@@ -254,10 +295,17 @@ function afficherAgenda(liste, now) {
   for (let i = 0; i < nbJours; i++) jours.set(ajouterJours(today, i), []);
   const ajouter = (jour, ligne) => { if (jours.has(jour)) jours.get(jour).push(ligne); };
 
-  for (const c of etat.donnees.creneaux) {
-    const it = visibles.get(c.item);
-    if (!it || (c.debut.length > 10 && c.debut < now)) continue;
-    ajouter(c.debut.slice(0, 10), { tri: c.debut.length > 10 ? fmtHeure(c.debut) : "00", it, quoi: c.debut.length > 10 ? fmtHeure(c.debut) : `${c.seances || ""} séance${c.seances > 1 ? "s" : ""}`, creneau: c });
+  // Une ligne par fiche et par jour ; avec « Créneaux libres », les jours complets sont masqués.
+  for (const it of liste) {
+    for (const j of joursDe(it, now)) {
+      if (etat.creneauxLibres && !LIBRE.has(j.dispo)) continue;
+      const heures = heuresAMontrer(j);
+      const quoi = !j.horaires.length ? texteSeances(j.resume.seances)
+        : heures.length && heures.length <= MAX_HEURES_EN_LIGNE ? heures.map((c) => fmtHeure(c.debut)).join(" · ")
+        : `${heures.length || j.horaires.length} horaires`;
+      const premiere = (heures[0] || j.horaires[0])?.debut;
+      ajouter(j.jour, { tri: premiere ? fmtHeure(premiere) : "00", it, quoi, creneau: j });
+    }
   }
   for (const it of liste) {
     if (it.fin) ajouter(it.fin, { tri: "~", it, quoi: "Dernier jour", classe: "alerte" });
@@ -277,6 +325,7 @@ function afficherAgenda(liste, now) {
   $("#vue-agenda").innerHTML = html.join("") || `<p class="vide">Rien de prévu sur les ${nbJours} prochains jours avec ces filtres.</p>`;
   $("#resume").textContent = `Les ${nbJours} prochains jours : séances, créneaux, ouvertures et derniers jours`;
 }
+function texteSeances(n) { return n ? `${n} séance${n > 1 ? "s" : ""}` : "Billets"; }
 function classeDispo(d) { return { Disponible: "ok", "Peu de places": "moyen", Complet: "ko" }[d] || ""; }
 // « Disponible · 12 places » quand la billetterie donne le nombre de places restantes.
 function libelleDispo(c, inconnue) {
@@ -293,8 +342,9 @@ function ouvrirFiche(id) {
   const now = maintenantParis();
   const today = now.slice(0, 10);
   const st = statut(it, now);
-  const horaires = (it.ouvertures || []).filter(([d, f]) => (f || d) > now).slice(0, 7);
-  const creneaux = creneauxDe(it).filter((c) => c.debut.slice(0, 10) >= today).slice(0, 30);
+  const creneaux = joursDe(it, now).slice(0, 30);
+  const complets = new Set(creneaux.filter((j) => j.dispo === "Complet").map((j) => j.jour));
+  const horaires = (it.ouvertures || []).filter(([d, f]) => (f || d) > now && !complets.has(d.slice(0, 10))).slice(0, 7);
   const fav = etat.favoris.has(it.id), av = etat.aVoir.has(it.id);
   const itineraire = it.lat != null ? `https://www.google.com/maps/dir/?api=1&destination=${it.lat},${it.lon}` : it.adresse ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(it.adresse)}` : null;
   const dlg = $("#fiche");
@@ -315,9 +365,7 @@ function ouvrirFiche(id) {
         <button class="btn ${av ? "on" : ""}" data-action="avoir">🔖 ${av ? "À voir" : "Marquer « à voir »"}</button>
       </div>
       ${it.description ? `<p class="description">${esc(it.description).replace(/\n/g, "<br>")}</p>` : ""}
-      ${creneaux.length ? `<h3>Créneaux</h3><ul class="liste-creneaux">${creneaux.map((c) => `<li>
-          <span>${fmtJour(c.debut)}${c.debut.length > 10 ? " " + fmtHeure(c.debut) : c.seances ? ` · ${c.seances} séance${c.seances > 1 ? "s" : ""}` : ""}</span>
-          <span class="dispo ${classeDispo(c.dispo)}">${esc(libelleDispo(c, "À vérifier"))}</span></li>`).join("")}</ul>
+      ${creneaux.length ? `<h3>Créneaux</h3><ul class="liste-creneaux">${creneaux.map(ligneJour).join("")}</ul>
           <p class="note">${it.tempsReel ? "Disponibilités relevées ce matin sur la billetterie officielle." : "Séances de l'agenda officiel : disponibilité à vérifier sur la billetterie."}</p>` : ""}
       ${horaires.length ? `<h3>Prochaines ouvertures</h3><ul class="liste-creneaux">${horaires.map(([d, f]) => `<li><span>${fmtJour(d)}</span><span>${fmtHeure(d)}${f && f.slice(0, 10) === d.slice(0, 10) && f > d ? "–" + fmtHeure(f) : ""}</span></li>`).join("")}</ul>` : ""}
       ${it.prixDetail || it.prix ? `<h3>Prix</h3><p>${esc(it.prixDetail || it.prix)}</p>` : ""}
@@ -327,6 +375,20 @@ function ouvrirFiche(id) {
   dlg.dataset.id = it.id;
   if (!dlg.open) dlg.showModal();
   dlg.scrollTop = 0;
+}
+
+// Une ligne par jour : 3 horaires libres ou moins sur la ligne, sinon un résumé qui déplie la grille des heures.
+function ligneJour(j) {
+  const heures = heuresAMontrer(j);
+  let detail = "";
+  if (!j.horaires.length) detail = j.resume.seances ? ` · ${texteSeances(j.resume.seances)}` : "";
+  else if (heures.length && heures.length <= MAX_HEURES_EN_LIGNE) detail = heures.map((c) => ` · ${fmtHeure(c.debut)}`).join("");
+  else if (heures.length) detail = ` · ${heures.length} horaires ${j.libres.length ? "libres" : ""}, de ${fmtHeure(heures[0].debut)} à ${fmtHeure(heures[heures.length - 1].debut)}`.replace(" ,", ",");
+  const ligne = `<span class="jour-texte">${fmtJour(j.jour)}${detail}</span>
+    <span class="dispo ${classeDispo(j.dispo)}">${esc(libelleDispo(j, "À vérifier"))}</span>`;
+  if (heures.length <= MAX_HEURES_EN_LIGNE) return `<li><div class="ligne-jour">${ligne}</div></li>`;
+  const grille = j.horaires.map((c) => `<span class="heure ${classeDispo(c.dispo)}" title="${esc(libelleDispo(c, "À vérifier"))}">${fmtHeure(c.debut)}</span>`).join("");
+  return `<li><details><summary class="ligne-jour">${ligne}</summary><div class="grille-heures">${grille}</div></details></li>`;
 }
 
 /* ---------- Favoris ---------- */

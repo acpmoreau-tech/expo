@@ -96,7 +96,18 @@ main { max-width: 1200px; margin: 0 auto; padding: 10px 12px 20px; }
 .btn.on { background: #fbe3dc; border-color: #f1c2b4; color: var(--rouge); }
 .description { white-space: normal; }
 .liste-creneaux { list-style: none; margin: 0; padding: 0; border: 1px solid var(--bord); border-radius: 10px; overflow: hidden; }
-.liste-creneaux li { display: flex; justify-content: space-between; align-items: center; padding: 7px 12px; border-top: 1px solid var(--bord); font-size: .92rem; }
+.liste-creneaux li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 12px; border-top: 1px solid var(--bord); font-size: .92rem; }
+.liste-creneaux li > details, .liste-creneaux li > .ligne-jour { flex: 1; }
+.liste-creneaux .ligne-jour { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.liste-creneaux summary { cursor: pointer; list-style: none; }
+.liste-creneaux summary::-webkit-details-marker { display: none; }
+.liste-creneaux summary .dispo::after { content: " ▸"; }
+.liste-creneaux details[open] summary .dispo::after { content: " ▾"; }
+.grille-heures { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 6px; padding: 10px 0 4px; }
+.heure { text-align: center; font-size: .85rem; padding: 4px 0; border-radius: 8px; background: #eeeae3; }
+.heure.ok { background: #dcf1ec; color: var(--vert); font-weight: 600; }
+.heure.moyen { background: #fdf0d2; color: #8a5a00; font-weight: 600; }
+.heure.ko { color: #9a948a; text-decoration: line-through; }
 .liste-creneaux li:first-child { border-top: 0; }
 .note { font-size: .8rem; color: var(--doux); }
 
