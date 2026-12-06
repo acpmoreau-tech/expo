@@ -1,0 +1,457 @@
+{
+ "Louvre": {
+  "accueil": "https://www.louvre.fr/",
+  "statut": 200,
+  "billetterie": [
+   "https://boutique.louvre.fr",
+   "https://boutique.louvre.fr/?par=1021",
+   "https://boutique.louvre.fr/fr/?par=1021",
+   "https://ticket.louvre.fr/"
+  ],
+  "enfants": [
+   "https://www.louvre.fr/visiter/venir-en-famille"
+  ],
+  "hotes_billetterie": {
+   "boutique.louvre.fr": "200 https://boutique.louvre.fr/fr/",
+   "ticket.louvre.fr": "403 (cloudflare, challenge)"
+  }
+ },
+ "Quai Branly": {
+  "accueil": "https://www.quaibranly.fr/fr/",
+  "statut": 200,
+  "billetterie": [
+   "https://billetterie.quaibranly.fr/b2c/ticketSale/families",
+   "https://billetterie.quaibranly.fr/b2c/ticketSale/families?parent=VVW8",
+   "https://boutique.quaibranly.fr/fr/"
+  ],
+  "enfants": [
+   "https://www.quaibranly.fr/fr/visites-guidees-ateliers",
+   "https://www.quaibranly.fr/fr/vous-etes/famille"
+  ],
+  "hotes_billetterie": {
+   "billetterie.quaibranly.fr": "200 https://billetterie.quaibranly.fr:443/b2c",
+   "boutique.quaibranly.fr": "200 https://boutique.quaibranly.fr/fr/"
+  }
+ },
+ "Cité des sciences": {
+  "accueil": "https://www.cite-sciences.fr/fr/accueil",
+  "statut": 200,
+  "billetterie": [
+   "http://cite-palais.boutique/fr/",
+   "http://messervices.cite-sciences.fr/reservations",
+   "https://billetterie.cite-sciences.fr/",
+   "https://www.cite-sciences.fr/fr/infos-pratiques/librairie-boutique"
+  ],
+  "enfants": [
+   "https://www.cite-sciences.fr/fr/au-programme/activites-spectacles/ateliers-stages-clubs/stages-de-science",
+   "https://www.cite-sciences.fr/fr/au-programme/expos-permanentes/cite-des-enfants",
+   "https://www.cite-sciences.fr/fr/au-programme/expos-permanentes/la-cite-des-enfants",
+   "https://www.cite-sciences.fr/fr/vous-etes/familles",
+   "https://www.cite-sciences.fr/fr/vous-etes/jeunes-et-etudiants"
+  ],
+  "hotes_billetterie": {
+   "billetterie.cite-sciences.fr": "200 https://billetterie.cite-sciences.fr/",
+   "cite-palais.boutique": "200 https://cite-palais.boutique/fr/",
+   "messervices.cite-sciences.fr": "200 https://messervices.cite-sciences.fr/"
+  }
+ },
+ "Palais de la Découverte": {
+  "accueil": "https://www.palais-decouverte.fr/fr/",
+  "statut": "404 (cloudflare)"
+ },
+ "Palais de Tokyo": {
+  "accueil": "https://palaisdetokyo.com/",
+  "statut": 200,
+  "billetterie": [
+   "https://billetterie-palaisdetokyo.vivaticket.fr/fr/categories",
+   "https://palaisdetokyo.com/la-boutique/"
+  ],
+  "enfants": [
+   "https://palaisdetokyo.com/ateliers/",
+   "https://palaisdetokyo.com/en-famille/",
+   "https://palaisdetokyo.com/expos-ateliers-et-aventures-en-famille/"
+  ],
+  "hotes_billetterie": {
+   "billetterie-palaisdetokyo.vivaticket.fr": "200 https://billetterie-palaisdetokyo.vivaticket.fr/"
+  }
+ },
+ "Guimet": {
+  "accueil": "https://www.guimet.fr/",
+  "statut": 200,
+  "billetterie": [
+   "https://www.guimet.fr/fr/la-librairie-boutique"
+  ],
+  "enfants": [
+   "https://www.guimet.fr/fr/lasie-pour-les-enfants"
+  ],
+  "hotes_billetterie": {}
+ },
+ "Jacquemart-André": {
+  "accueil": "https://www.musee-jacquemart-andre.com/",
+  "statut": 200,
+  "billetterie": [
+   "https://www.musee-jacquemart-andre.com/fr/librairie-boutique",
+   "https://www.musee-jacquemart-andre.com/fr/professionnels/billetterie-en-nombre",
+   "https://www.musee-jacquemart-andre.com/fr/tickets",
+   "https://www.tickets.musee-jacquemart-andre.com/account/login"
+  ],
+  "enfants": [
+   "https://www.musee-jacquemart-andre.com/fr/decouvrir/activites-enfants"
+  ],
+  "hotes_billetterie": {
+   "www.tickets.musee-jacquemart-andre.com": "200 https://www.tickets.musee-jacquemart-andre.com/"
+  }
+ },
+ "Marmottan": {
+  "accueil": "https://www.marmottan.fr/",
+  "statut": 200,
+  "billetterie": [
+   "https://billetterie.marmottan.fr",
+   "https://www.marmottan.fr/boutique/"
+  ],
+  "enfants": [
+   "https://www.marmottan.fr/publics/enfants-et-familles/"
+  ],
+  "hotes_billetterie": {
+   "billetterie.marmottan.fr": "ERREUR URLError"
+  }
+ },
+ "Rodin": {
+  "accueil": "https://www.musee-rodin.fr/",
+  "statut": 200,
+  "billetterie": [
+   "https://boutique.musee-rodin.fr",
+   "https://boutique.musee-rodin.fr/",
+   "https://boutique.musee-rodin.fr/fr/",
+   "https://boutique.musee-rodin.fr/fr/10-reproductions-de-sculptures",
+   "https://boutique.musee-rodin.fr/fr/reproductions-miniatures/125-le-baiser-miniature",
+   "https://boutique.musee-rodin.fr/fr/reproductions-miniatures/126-la-cathedrale-miniature"
+  ],
+  "enfants": [
+   "https://musee-rodin.tickeasy.com/fr-FR/famille?famillesParentes=2532455069880400041",
+   "https://musee-rodin.tickeasy.com/fr-FR/produits?famille=1727963356710300133",
+   "https://musee-rodin.tickeasy.com/fr-FR/produits?famille=1901852171780400068",
+   "https://musee-rodin.tickeasy.com/fr-FR/produits?famille=1904258347910400081",
+   "https://musee-rodin.tickeasy.com/fr-FR/produits?famille=2012162342780400041",
+   "https://www.musee-rodin.fr/musee/agenda/activites-en-famille-pendant-vacances-de-noel-1",
+   "https://www.musee-rodin.fr/musee/agenda/dimanches-en-famille-2026-2027",
+   "https://www.musee-rodin.fr/musee/agenda/latelier-rodin-2026",
+   "https://www.musee-rodin.fr/preparer-sa-visite/familles-et-jeune-public",
+   "https://www.musee-rodin.fr/recherche/outils-de-recherche/fichier-ateliers-et-domiciles",
+   "https://www.musee-rodin.fr/ressources/vie-de-rodin/maisons-et-ateliers"
+  ],
+  "hotes_billetterie": {
+   "boutique.musee-rodin.fr": "200 https://boutique.musee-rodin.fr/fr/"
+  }
+ },
+ "Picasso": {
+  "accueil": "https://www.museepicassoparis.fr/",
+  "statut": 200,
+  "billetterie": [
+   "https://billetterie.museepicassoparis.fr/",
+   "https://billetterie.museepicassoparis.fr/content",
+   "https://billetterie.museepicassoparis.fr/selection/timeslotpass?productId=10229163863348",
+   "https://www.museepicassoparis.fr/fr/librairie-boutique/"
+  ],
+  "enfants": [
+   "https://www.museepicassoparis.fr/fr/visiter/famille-et-jeune-public/"
+  ],
+  "hotes_billetterie": {
+   "billetterie.museepicassoparis.fr": "200 https://billetterie.museepicassoparis.fr/content"
+  }
+ },
+ "Cluny": {
+  "accueil": "https://www.musee-moyenage.fr/",
+  "statut": 200,
+  "billetterie": [],
+  "enfants": [],
+  "hotes_billetterie": {}
+ },
+ "Armée": {
+  "accueil": "https://www.musee-armee.fr/",
+  "statut": 200,
+  "billetterie": [
+   "https://billetterie.musee-armee.fr",
+   "https://www.boutiquesdemusees.fr/fr/content/5058-musee-de-armee-invalides.html?par=71",
+   "https://www.musee-armee.fr/typo3conf/cru-1795698975/ext/mda/Resources/Public/Frontend/css/GAT3Booking.css",
+   "https://www.musee-armee.fr/votre-visite/billetterie.html",
+   "https://www.musee-armee.fr/votre-visite/boutiques-et-restaurants.html"
+  ],
+  "enfants": [
+   "https://www.musee-armee.fr/au-programme/activites-culturelles-familles.html",
+   "https://www.musee-armee.fr/au-programme/cette-semaine-au-musee/detail/visite-atelier-les-invalides-en-relief-4.html",
+   "https://www.musee-armee.fr/au-programme/cette-semaine-au-musee/detail/visite-atelier-napoleon-et-les-animaux-8.html",
+   "https://www.musee-armee.fr/au-programme/cette-semaine-au-musee/detail/visite-atelier-ton-mobile-royal-15.html"
+  ],
+  "hotes_billetterie": {
+   "billetterie.musee-armee.fr": "200 https://billetterie.musee-armee.fr/fr-FR/accueil",
+   "www.boutiquesdemusees.fr": "200 https://www.boutiquesdemusees.fr/fr/"
+  }
+ },
+ "Arts et Métiers": {
+  "accueil": "https://www.arts-et-metiers.net/",
+  "statut": 200,
+  "billetterie": [
+   "https://www.arts-et-metiers.net/musee/boutique",
+   "https://www.arts-et-metiers.net/musee/les-reserves",
+   "https://www.arts-et-metiers.net/musee/notre-billetterie-en-ligne-fait-peau-neuve"
+  ],
+  "enfants": [
+   "https://www.arts-et-metiers.net/musee/ateliers-scolaires",
+   "https://www.arts-et-metiers.net/musee/enfants-et-familles",
+   "https://www.arts-et-metiers.net/musee/jeune-public",
+   "https://www.arts-et-metiers.net/musee/le-coin-des-petits-genies",
+   "https://www.arts-et-metiers.net/musee/le-musee-en-famille",
+   "https://www.arts-et-metiers.net/musee/vos-vacances-en-famille-au-muam-4"
+  ],
+  "hotes_billetterie": {}
+ },
+ "Cité de l'architecture": {
+  "accueil": "https://www.citedelarchitecture.fr/fr",
+  "statut": 200,
+  "billetterie": [
+   "https://billetterie.citedelarchitecture.fr/Exhibitions/Overview",
+   "https://www.citedelarchitecture.fr/fr/article/billets-et-tarifs",
+   "https://www.citedelarchitecture.fr/fr/article/librairie-boutique",
+   "https://www.citedelarchitecture.fr/fr/article/reservations-et-conditions-daccueil"
+  ],
+  "enfants": [
+   "https://www.citedelarchitecture.fr/fr/agenda/exposition/atelier-architecture-perraudin-grand-prix-national-de-larchitecture-2024",
+   "https://www.citedelarchitecture.fr/fr/article/albums-des-jeunes-architectes-et-paysagistes-ajap-session-2023",
+   "https://www.citedelarchitecture.fr/fr/article/enfants-ados-et-en-famille"
+  ],
+  "hotes_billetterie": {
+   "billetterie.citedelarchitecture.fr": "200 https://billetterie.citedelarchitecture.fr/"
+  }
+ },
+ "Institut du Monde Arabe": {
+  "accueil": "https://www.imarabe.org/fr",
+  "statut": 200,
+  "billetterie": [
+   "https://billetterie-pro.imarabe.org",
+   "https://billetterie.imarabe.org",
+   "https://billetterie.imarabe.org/",
+   "https://billetterie.imarabe.org/content",
+   "https://billetterie.imarabe.org/selection/timeslotpass?productId=102073780729&gtmStepTracking=true",
+   "https://billetterie.imarabe.org/selection/timeslotpass?productId=10229896553610&gtmStepTracking=true",
+   "https://billetterie.imarabe.org/selection/timeslotpass?productId=10229901965187&gtmStepTracking=true",
+   "https://billetterie.imarabe.org/selection/timeslotpass?productId=10229967538317",
+   "https://billetterie.imarabe.org/storefront/search?subTopicIds=102071477418",
+   "https://billetterie.imarabe.org/storefront/search?subTopicIds=10229153313078",
+   "https://www.imarabe.org/fr/librairie-boutique-0"
+  ],
+  "enfants": [
+   "https://clca.imarabe.org/catalogue-formation-famille/Rythme%20:%20Intensif%20Jeune%20Public",
+   "https://www.imarabe.org/fr/agenda/ateliers-activites-et-stages",
+   "https://www.imarabe.org/fr/agenda/ateliers-activites-et-stages/danser-memoire-librement-ateliers",
+   "https://www.imarabe.org/fr/agenda/ateliers-activites-et-stages/stage-immersion-langue-et-culture-arabes-pour-les-6-16-ans",
+   "https://www.imarabe.org/fr/agenda/famille",
+   "https://www.imarabe.org/fr/bibliotheque-jeunesse-0",
+   "https://www.imarabe.org/fr/bienvenue-sur-espace-famille-institut-du-monde-arabe",
+   "https://www.imarabe.org/fr/cours-arabe-pour-jeune-public",
+   "https://www.imarabe.org/fr/takam-tikou-selections-ouvrages-jeunesse-en-arabe-et-bilingues"
+  ],
+  "hotes_billetterie": {
+   "billetterie-pro.imarabe.org": "200 https://billetterie-pro.imarabe.org/account/login",
+   "billetterie.imarabe.org": "200 https://billetterie.imarabe.org/content"
+  }
+ },
+ "Jeu de Paume": {
+  "accueil": "https://jeudepaume.org/",
+  "statut": 200,
+  "billetterie": [
+   "https://billetterie.jeudepaume.org/"
+  ],
+  "enfants": [
+   "https://jeudepaume.org/agenda/?type%5B%5D=enfants-familles",
+   "https://jeudepaume.org/enfants-et-familles/"
+  ],
+  "hotes_billetterie": {
+   "billetterie.jeudepaume.org": "200 https://billetterie.jeudepaume.org/"
+  }
+ },
+ "MEP": {
+  "accueil": "https://www.mep-fr.org/",
+  "statut": 200,
+  "billetterie": [
+   "https://billetterie.mep-fr.org/"
+  ],
+  "enfants": [
+   "https://www.mep-fr.org/en-famille/",
+   "https://www.mep-fr.org/en-famille/ateliers-en-famille/",
+   "https://www.mep-fr.org/en-famille/enseignants/",
+   "https://www.mep-fr.org/en-famille/les-stages-ados/",
+   "https://www.mep-fr.org/en-famille/les-stages-enfants/",
+   "https://www.mep-fr.org/en-famille/philo-en-famille/",
+   "https://www.mep-fr.org/en-famille/visites-dansees-en-famille/",
+   "https://www.mep-fr.org/en-famille/visites-guidees-en-famille/",
+   "https://www.mep-fr.org/event/philo-en-famille-les-vetements-ont-ils-un-pouvoir/",
+   "https://www.mep-fr.org/wp-content/uploads/2026/07/livretfamille_mep_2026_page.pdf"
+  ],
+  "hotes_billetterie": {
+   "billetterie.mep-fr.org": "200 https://billetterie.mep-fr.org/"
+  }
+ },
+ "Luxembourg": {
+  "accueil": "https://museeduluxembourg.fr/",
+  "statut": 200,
+  "billetterie": [
+   "https://museeduluxembourg.fr/fr/billetterie",
+   "https://museeduluxembourg.fr/fr/librairie-boutique-0",
+   "https://www.boutiquesdemusees.fr/fr/boutique/musees/musee-du-luxembourg/?par=70"
+  ],
+  "enfants": [
+   "https://museeduluxembourg.fr/fr/agenda/evenement/ateliers-decriture-affixe"
+  ],
+  "hotes_billetterie": {
+   "www.boutiquesdemusees.fr": "200 https://www.boutiquesdemusees.fr/fr/"
+  }
+ },
+ "Maillol": {
+  "accueil": "https://www.museemaillol.com/",
+  "statut": 200,
+  "billetterie": [
+   "https://museemaillol.com/librairie-boutique/"
+  ],
+  "enfants": [],
+  "hotes_billetterie": {}
+ },
+ "Chasse et Nature": {
+  "accueil": "https://www.chassenature.org/",
+  "statut": 200,
+  "billetterie": [
+   "https://chassenature.tickeasy.com/fr-FR/accueil-billetterie",
+   "https://www.chassenature.org/expositions/sans-reserve",
+   "https://www.chassenature.org/librairie-boutique",
+   "https://www.chassenature.org/reservations-groupes"
+  ],
+  "enfants": [
+   "https://chassenature.tickeasy.com/fr-FR/produits?famille=2108830974750400023",
+   "https://www.chassenature.org/rendez-vous/ateliers-d-ecriture-avec-mathieu-simonet",
+   "https://www.chassenature.org/rendez-vous/visites-et-ateliers-en-famille"
+  ],
+  "hotes_billetterie": {
+   "chassenature.tickeasy.com": "200 https://chassenature.tickeasy.com/fr-FR/accueil-billetterie"
+  }
+ },
+ "Air et Espace": {
+  "accueil": "https://www.museeairespace.fr/",
+  "statut": 200,
+  "billetterie": [
+   "https://billetterie.museeairespace.fr",
+   "https://www.museeairespace.fr/professionnels/billetterie-en-nombre/"
+  ],
+  "enfants": [
+   "https://www.museeairespace.fr/a-voir-a-faire/activites/ateliers-familles/",
+   "https://www.museeairespace.fr/vous-etes-en-famille/"
+  ],
+  "hotes_billetterie": {
+   "billetterie.museeairespace.fr": "200 https://billetterie.museeairespace.fr/index-css5-velmuseeairespace-pg1.html"
+  }
+ },
+ "Marine": {
+  "accueil": "https://www.musee-marine.fr/",
+  "statut": 200,
+  "billetterie": [
+   "https://billetterie.musee-marine.fr/account/login?lang=fr",
+   "https://www.musee-marine.fr/liens-pratiques/billetterie-en-ligne.html"
+  ],
+  "enfants": [
+   "https://www.musee-marine.fr/ressources/ressources-en-ligne/mer-en-famille.html"
+  ],
+  "hotes_billetterie": {
+   "billetterie.musee-marine.fr": "200 https://billetterie.musee-marine.fr/content"
+  }
+ },
+ "Versailles": {
+  "accueil": "https://www.chateauversailles.fr/",
+  "statut": 200,
+  "billetterie": [
+   "http://billetterie.chateauversailles.fr/",
+   "http://www.boutique-chateauversailles.fr/",
+   "https://billetterie.chateauversailles.fr/",
+   "https://billetterie.chateauversailles.fr/ext/billetterie5/index.php?site=chateauversaillespro&p=1007",
+   "https://boutique-chateauversailles.fr",
+   "https://boutique-chateauversailles.fr/",
+   "https://ticket.chateauversailles.fr/fr",
+   "https://www.chateauversailles.fr/preparer-ma-visite/billets-tarifs",
+   "https://www.chateauversailles.fr/preparer-ma-visite/billets-tarifs?visite_tid=2&visite-tid=2"
+  ],
+  "enfants": [
+   "http://www.chateauversailles.fr/preparer-ma-visite/visiter-versailles-famille",
+   "https://www.chateauversailles.fr/actualites/vie-domaine/Evenement-famille-a-Versailles",
+   "https://www.chateauversailles.fr/preparer-ma-visite/visiter-versailles-famille"
+  ],
+  "hotes_billetterie": {
+   "billetterie.chateauversailles.fr": "200 https://ticket.chateauversailles.fr/fr",
+   "boutique-chateauversailles.fr": "200 https://boutique-chateauversailles.fr/",
+   "ticket.chateauversailles.fr": "200 https://ticket.chateauversailles.fr/fr",
+   "www.boutique-chateauversailles.fr": "200 https://boutique-chateauversailles.fr/"
+  }
+ },
+ "Albert-Kahn": {
+  "accueil": "https://albert-kahn.hauts-de-seine.fr/",
+  "statut": 200,
+  "billetterie": [],
+  "enfants": [],
+  "hotes_billetterie": {}
+ },
+ "MAC VAL": {
+  "accueil": "https://www.macval.fr/",
+  "statut": "ERREUR URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1081)>"
+ },
+ "Philharmonie": {
+  "accueil": "https://philharmoniedeparis.fr/fr",
+  "statut": 200,
+  "billetterie": [],
+  "enfants": [
+   "https://philharmoniedeparis.fr/fr/activite/philharmonie-des-enfants/29833-philharmonie-des-enfants",
+   "https://philharmoniedeparis.fr/fr/activite/philharmonie-des-enfants/29833-philharmonie-des-enfants?itemId",
+   "https://philharmoniedeparis.fr/fr/agenda-selection/ateliers-ponctuels-du-week-end",
+   "https://philharmoniedeparis.fr/fr/agenda-selection/visites-du-musee-enfants-et-familles",
+   "https://philharmoniedeparis.fr/fr/orchestre-de-paris/jeune-public",
+   "https://philharmoniedeparis.fr/fr/philharmoniedesenfants",
+   "https://philharmoniedeparis.fr/fr/programmation/ateliers-enfants-familles",
+   "https://philharmoniedeparis.fr/fr/programmation/cycles-dateliers"
+  ],
+  "hotes_billetterie": {}
+ },
+ "Arts Décoratifs (site)": {
+  "accueil": "https://madparis.fr/",
+  "statut": 200,
+  "billetterie": [
+   "https://billetterie.madparis.fr/fr/detail-activite/bijou-en-folie?date_seance=2026-12-09&heure_seance=14:30",
+   "https://billetterie.madparis.fr/fr/detail-activite/conf-la-main-sauvage?date_seance=2026-12-17&heure_seance=18:30",
+   "https://billetterie.madparis.fr/fr/detail-activite/va-de-pli-en-aiguille?date_seance=2026-12-10&heure_seance=18:00",
+   "https://billetterie.madparis.fr/fr/detail-activite/va-recevoir-a-la-francaise?date_seance=2026-12-20&heure_seance=10:30",
+   "https://billetterie.madparis.fr/fr/detail-activite/va-sous-toutes-les-coutures?date_seance=2026-12-16&heure_seance=14:30",
+   "https://billetterie.madparis.fr/fr/detail-activite/vg-1h-rafael-pavarotti-photographe?date_seance=2026-12-11&heure_seance=12:30",
+   "https://billetterie.madparis.fr/fr/detail-activite/vg-1h-rafael-pavarotti-photographe?date_seance=2026-12-18&heure_seance=12:30",
+   "https://billetterie.madparis.fr/fr/detail-activite/vg-1h30-look-40-ans-de-mode-au-musee-en?date_seance=2026-12-18&heure_seance=16:00",
+   "https://billetterie.madparis.fr/fr/detail-activite/vg-1h30-look-40-ans-de-mode-au-musee?date_seance=2026-12-17&heure_seance=18:30",
+   "https://billetterie.madparis.fr/fr/detail-activite/vg-1h30-look-40-ans-de-mode-au-musee?date_seance=2026-12-19&heure_seance=12:00",
+   "https://billetterie.madparis.fr/fr/detail-activite/vg-1h30-rafael-pavarotti-photographe?date_seance=2026-12-10&heure_seance=18:30",
+   "https://billetterie.madparis.fr/fr/detail-activite/vg-1h30-savoir-faire-et-luxe-a-la-francaise?date_seance=2026-12-12&heure_seance=16:00"
+  ],
+  "enfants": [
+   "https://madparis.fr/Les-Petits-Ateliers",
+   "https://madparis.fr/Visites-ateliers-et-stages",
+   "https://madparis.fr/ateliers-du-carrousel-cours-a-l-annee"
+  ],
+  "hotes_billetterie": {
+   "billetterie.madparis.fr": "200 https://billetterie.madparis.fr/",
+   "boutique.madparis.fr": "200 https://boutique.madparis.fr/fr/"
+  }
+ },
+ "Fondation Cartier": {
+  "accueil": "https://www.fondationcartier.com/",
+  "statut": 200,
+  "billetterie": [
+   "https://www.fondationcartier.com/billetterie"
+  ],
+  "enfants": [
+   "https://www.fondationcartier.com/programme/visite-atelier/atelier-enfant/la-visite-atelier-ma-petite-galerie-ideale"
+  ],
+  "hotes_billetterie": {}
+ }
+}
