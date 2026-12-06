@@ -1,0 +1,13 @@
+User-agent: Amazonbot
+Disallow: /
+
+User-agent: *
+Disallow: /account/*
+Disallow: /checkout/*
+Disallow: /.well-known/assetlinks.json
+Disallow: /.well-known/traffic-advice
+Disallow: /hidden/restricted
+Disallow: /list/partnerAdvantage*
+Disallow: /authorization/*
+Disallow: /api/1/samp/*
+Disallow: /sharedDigitalTickets*

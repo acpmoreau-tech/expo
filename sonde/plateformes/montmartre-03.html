@@ -1,0 +1,124 @@
+<!-- https://museedemontmartre.tickeasy.com/BundleEx/Language00/css?v=zxfB_k6XPFJY_TJp8io3P3cvI4cFbkTlS0V3pvP-1981 -> https://museedemontmartre.tickeasy.com/BundleEx/Language00/css?v=zxfB_k6XPFJY_TJp8io3P3cvI4cFbkTlS0V3pvP-1981 -->
+.languageModule {
+  border-radius: 4px;
+  line-height: 30px;
+  color: #fff;
+  float: unset;
+  border-radius: 0;
+  background-color: transparent;
+}
+.languageModule ul#langSubMenu {
+  display: none;
+  padding: 0;
+  border-radius: 0 0 4px 4px;
+  border: 1px solid #FFF;
+}
+.languageModule ul#language-list {
+  padding: 0;
+}
+.languageModule ul#language-list li {
+  display: inline-block;
+}
+.languageModule li {
+  display: block;
+  transition: all 200ms linear;
+  opacity: 1;
+  padding: 0;
+}
+.languageModule li a {
+  padding: 10px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.languageModule li:not(.active) a {
+  color: #FFF;
+}
+.languageModule li.active a {
+  color: #000;
+}
+.languageModule li a:hover {
+  text-decoration: none;
+}
+.languageModule li:last-child {
+  border-radius: 0 0 4px 4px;
+}
+.languageModule img {
+  width: 22px;
+  margin-right: 5px;
+}
+.languageName {
+  text-transform: uppercase;
+}
+.extension_Language,
+.languageModule {
+  position: relative;
+  z-index: 50;
+}
+.languageModule .activeLanguageDisplayer {
+  padding: 10px;
+  display: flex;
+  align-items: center;
+  border: none;
+}
+#langSubMenu {
+  margin: 0 0 10px 0;
+  position: absolute;
+  left: 0;
+  background-color: #000;
+  width: 100%;
+}
+#langSubMenu li.active {
+  background: #FFF;
+  color: #000;
+}
+#langSubMenu li a:focus,
+#langSubMenu li a:active,
+#langSubMenu li a:hover {
+  background-color: #FFF;
+}
+#langSubMenu li a:focus span,
+#langSubMenu li a:active span,
+#langSubMenu li a:hover span {
+  color: #000;
+}
+#languageMenu .activeLanguageDisplayer .languageName,
+.active .language-link .languageName,
+#languageMenu .activeLanguageDisplayer .fa {
+  color: #000;
+}
+.languageModule .dropdown-menu > .active > a,
+.languageModule .dropdown-menu > .active > a:hover,
+.languageModule .dropdown-menu > .active > a:focus,
+.languageModule .dropdown-menu > li > a:hover,
+.languageModule .dropdown-menu > li > a:focus,
+.languageModule .dropdown-submenu:hover > a,
+.languageModule .dropdown-submenu:focus > a {
+  background-color: #000;
+  background-image: none;
+}
+#language-list {
+  display: flex;
+  flex-direction: row;
+}
+#language-list li {
+  margin: 0 5px;
+}
+#language-list li:last-child {
+  border-radius: 0;
+}
+/*================================================================================*/
+
+/*================                  PHONES                        ================*/
+
+/*================================================================================*/
+
+@media (max-width: 768px) {
+  /*.languageName {
+          display: none;
+      }
+  
+      .languageModule img {
+          width: 25px;
+      }*/
+}

@@ -1,0 +1,59 @@
+<!-- https://billetterie-egouts.paris.fr/BundleEx/Language00/css?v=QwETEuVP1CSw9P2iBDyndi-BAgx0zbY2SvQwHBC6HOo1 -> https://billetterie-egouts.paris.fr/BundleEx/Language00/css?v=QwETEuVP1CSw9P2iBDyndi-BAgx0zbY2SvQwHBC6HOo1 -->
+.languageModule {
+  position: relative;
+  float: right;
+  background-color: #74736b;
+  border-radius: 4px;
+  line-height: 30px;
+  color: #fff;
+}
+.languageModule .activeLanguageDisplayer {
+  padding: 0 16px;
+}
+.languageModule ul {
+  border-top: solid 1px #8F8E88;
+  display: none;
+  padding: 0;
+  border-radius: 0 0 4px 4px;
+}
+.languageModule li {
+  display: block;
+  padding: 0 16px;
+  transition: all 200ms linear;
+  opacity: 1;
+}
+.languageModule li a {
+  color: #FFF;
+}
+.languageModule li a:hover {
+  text-decoration: none;
+}
+.languageModule li:last-child {
+  border-radius: 0 0 4px 4px;
+}
+.languageModule li.active {
+  background: #8F8E88;
+}
+.languageModule li:hover {
+  opacity: 0.5;
+}
+.languageModule:hover ul {
+  display: block;
+}
+.languageModule img {
+  width: 22px;
+}
+/*================================================================================*/
+
+/*================                  PHONES                        ================*/
+
+/*================================================================================*/
+
+@media (max-width: 768px) {
+  .languageName {
+    display: none;
+  }
+  .languageModule img {
+    width: 25px;
+  }
+}

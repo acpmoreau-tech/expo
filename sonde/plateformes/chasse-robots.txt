@@ -1,0 +1,2 @@
+user-agent: *
+Disallow: /fr-FR/produits?familles=2627537599420400098
