@@ -16,36 +16,42 @@ jobs:
       - name: Pages des billetteries
         run: |
           python3 - <<'PY'
-          import re, time, urllib.request, http.cookiejar, pathlib, html
+          import re, time, urllib.request, http.cookiejar, pathlib
           UA = "ExposParis/1.0 (application privee familiale, une lecture par jour)"
-          out = pathlib.Path("sonde"); out.mkdir(exist_ok=True)
-          for site, base in (("museeorsay", "https://billetterie.musee-orsay.fr"),
-                             ("museeorangerie", "https://billetterie.musee-orangerie.fr")):
-              jar = http.cookiejar.CookieJar()
-              op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
-              def get(u):
-                  time.sleep(1)
-                  r = op.open(urllib.request.Request(u, headers={"User-Agent": UA, "Accept-Language": "fr-FR,fr"}), timeout=30)
-                  return r.geturl(), r.read().decode("utf-8", "replace")
-              vus, file, n = set(), [f"{base}/index-css5-{site}-pg1.html"], 0
-              while file and n < 25:
-                  u = file.pop(0)
-                  if u in vus: continue
-                  vus.add(u)
-                  try:
-                      fin, page = get(u)
-                  except Exception as e:
-                      print("ERREUR", u, e); continue
-                  n += 1
-                  (out / f"{site}-{n:02d}.html").write_text(f"<!-- {u} -> {fin} -->\n" + page)
-                  print(n, u, len(page))
-                  for l in re.findall(r'(?:href|action|src)="([^"]+)"', page):
-                      l = html.unescape(l.strip())
-                      if l.startswith("/"): l = base + l
-                      if l.startswith(base) and not re.search(r"\.(css|js|png|jpe?g|gif|svg|ico|pdf|woff2?)(\?|$)", l, re.I) and l not in vus:
-                          file.append(l)
+          out = pathlib.Path("sonde/produits"); out.mkdir(parents=True, exist_ok=True)
+          pages = [
+            "https://billetterie.musee-orsay.fr/entree-horodatee-au-musee-d-orsay-visite-css5-museeorsay-pg51-ei1100509.html",
+            "https://billetterie.musee-orsay.fr/une-statue-pour-la-liberte-expo-css5-museeorsay-pg51-ei1126255.html",
+            "https://billetterie.musee-orangerie.fr/entree-horodatee-au-musee-de-l-orangerie-expo-css5-museeorangerie-pg51-ei1073317.html",
+            "https://billetterie.musee-orangerie.fr/monet-au-fil-de-l-eau-expo-css5-museeorangerie-pg51-ei1126259.html",
+            "https://billetterie.musee-orangerie.fr/la-fabrique-des-nympheas-6-12-ans-atelier-css5-museeorangerie-pg51-ei1074115.html",
+          ]
+          jar = http.cookiejar.CookieJar()
+          op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
+          def get(u):
+              time.sleep(1)
+              r = op.open(urllib.request.Request(u, headers={"User-Agent": UA, "Accept-Language": "fr-FR,fr"}), timeout=30)
+              cs = r.headers.get_content_charset() or "latin-1"
+              return r.geturl(), r.read().decode(cs, "replace")
+          scripts = set()
+          for n, u in enumerate(pages, 1):
+              try:
+                  fin, page = get(u)
+              except Exception as e:
+                  print("ERREUR", u, e); continue
+              (out / f"p{n}.html").write_text(f"<!-- {u} -> {fin} -->\n" + page)
+              print(n, fin, len(page))
+              for src in re.findall(r'<script[^>]+src="([^"]+)"', page):
+                  if "billetterie5" in src or src.startswith("/"):
+                      scripts.add(src if src.startswith("http") else "https://" + fin.split("/")[2] + src)
+          for n, u in enumerate(sorted(scripts), 1):
+              try:
+                  fin, js = get(u)
+                  (out / f"s{n}.js").write_text(f"// {u}\n" + js); print("script", u, len(js))
+              except Exception as e:
+                  print("ERREUR", u, e)
           PY
       - name: Enregistrer
         run: |
           git config user.name "sonde[bot]"; git config user.email "sonde@users.noreply.github.com"
-          git add sonde && git commit -m "Pages des billetteries Orsay / Orangerie" && git push
+          git add sonde && git commit -m "Pages produits Orsay / Orangerie" && git push
