@@ -11,21 +11,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Lecture des billetteries
+      - name: Orsay et Orangerie
         run: |
           UA="ExposParis/1.0 (application privee familiale, une lecture par jour)"
-          for u in \
-            https://ticket.louvre.fr/robots.txt https://ticket.louvre.fr/ \
-            https://billetterie.musee-orsay.fr/robots.txt https://billetterie.musee-orsay.fr/ \
-            https://billetterie.musee-orangerie.fr/ \
-            https://www.fondationlouisvuitton.fr/robots.txt https://www.fondationlouisvuitton.fr/fr/billetterie \
-            https://tickets.atelier-lumieres.com/robots.txt https://tickets.atelier-lumieres.com/ \
-            https://planeteocean.atelier-lumieres.com/ \
-            https://www.billetweb.fr/ \
-            https://billetterie.palaisdetokyo.com/ https://billetterie.guimet.fr/ ; do
-            r=$(curl -s -m 20 -A "$UA" -o /tmp/corps -D /tmp/entetes -w "%{http_code} %{redirect_url}" "$u")
-            cf=$(grep -i -m1 '^cf-mitigated' /tmp/entetes | tr -d '\r')
-            serveur=$(grep -i -m1 '^server:' /tmp/entetes | tr -d '\r')
-            titre=$(grep -o -i -m1 '<title>[^<]*' /tmp/corps | head -c 80)
-            echo "$u -> $r | $serveur | $cf | ${titre#<title>} | $(wc -c < /tmp/corps) octets"
+          for b in billetterie.musee-orsay.fr billetterie.musee-orangerie.fr; do
+            echo "===== $b robots.txt"; curl -s -m 20 -A "$UA" "https://$b/robots.txt" | head -60
+            p=$(curl -s -m 20 -A "$UA" -o /dev/null -w "%{redirect_url}" "https://$b/")
+            echo "===== $b accueil ($p)"
+            curl -s -m 20 -A "$UA" -c /tmp/c -b /tmp/c "$p" > /tmp/a.html; wc -c < /tmp/a.html
+            grep -o -i '<title>[^<]*' /tmp/a.html | head -1
+            grep -o 'href="[^"]*"' /tmp/a.html | sort -u | grep -v -i 'css\|\.js\|\.png\|\.jpg\|\.ico\|javascript' | head -60
+          done
+      - name: Autres billetteries
+        run: |
+          UA="ExposParis/1.0 (application privee familiale, une lecture par jour)"
+          for u in https://tickets.atelier-lumieres.com/ https://planeteocean.atelier-lumieres.com/ https://www.billetweb.fr/ https://billetterie.palaisdetokyo.com/ https://billetterie.guimet.fr/ ; do
+            echo "$u -> $(curl -s -m 15 -A "$UA" -o /dev/null -D /tmp/e -w '%{http_code} %{redirect_url}' "$u") $(grep -i -m1 '^server:' /tmp/e | tr -d '\r') $(grep -i -m1 '^cf-mitigated' /tmp/e | tr -d '\r')" || true
           done
