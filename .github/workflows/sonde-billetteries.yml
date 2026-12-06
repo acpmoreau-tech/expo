@@ -16,49 +16,57 @@ jobs:
       - name: Pages des billetteries
         run: |
           python3 - <<'PY'
-          import re, time, json, urllib.request, urllib.parse, http.cookiejar, pathlib
+          import re, time, json, html, urllib.request, urllib.parse, pathlib
           UA = "ExposParis/1.0 (application privee familiale, une lecture par jour)"
-          out = pathlib.Path("sonde/ajax"); out.mkdir(parents=True, exist_ok=True)
-          for site, base in (("museeorsay", "https://billetterie.musee-orsay.fr"),
-                             ("museeorangerie", "https://billetterie.musee-orangerie.fr")):
-              jar = http.cookiejar.CookieJar()
-              op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
-              def get(u, ajax=False):
-                  time.sleep(1)
-                  h = {"User-Agent": UA, "Accept-Language": "fr-FR,fr"}
-                  if ajax: h["X-Requested-With"] = "XMLHttpRequest"
-                  r = op.open(urllib.request.Request(u, headers=h), timeout=30)
-                  return r.read().decode(r.headers.get_content_charset() or "latin-1", "replace")
-              accueil = get(f"{base}/index-css5-{site}-pg1.html")
-              rubriques = sorted(set(re.findall(rf'href="({re.escape(base)}/[^"]*-css5-{site}-pg1-rg\d+\.html)"', accueil)))
-              print(site, "rubriques", rubriques)
-              produits = []
-              for r in rubriques:
-                  page = get(r)
-                  for p in re.findall(rf'href="({re.escape(base)}/[^"]*-css5-{site}-pg51-ei\d+\.html)"', page):
-                      if p not in produits: produits.append(p)
-              (out / f"{site}-produits.txt").write_text("\n".join(produits))
-              print(site, len(produits), "produits")
-              for p in produits[:12]:
-                  page = get(p)
-                  ev = re.search(r"var evenementId = (\d+);", page)
-                  jours = re.search(r"var listeTimeStamps = (\{.*?\});", page)
-                  complets = re.search(r"var codeEtatTimestampsIndispos = (\{.*?\});", page)
-                  info = {"page": p, "evenementId": ev and ev.group(1),
-                          "jours": jours and json.loads(jours.group(1)), "complets": complets and json.loads(complets.group(1))}
-                  if info["jours"]:
-                      libres = [j for j in info["jours"] if j not in (info["complets"] or {})][:2]
-                      for j in libres:
-                          a, m, d = j.split("-")
-                          q = urllib.parse.urlencode({"site": site, "p": 11, "px": 11, "idEvt": info["evenementId"], "jour": int(d), "mois": int(m), "annee": a})
-                          try:
-                              info["ajax_" + j] = get(f"{base}/ext/billetterie5/index.php?{q}", ajax=True)[:6000]
-                          except Exception as e:
-                              info["ajax_" + j] = f"ERREUR {e}"
-                  (out / (p.rsplit("-ei", 1)[1].replace(".html", "") + ".json")).write_text(json.dumps(info, ensure_ascii=False, indent=1))
-                  print(p, info["evenementId"], len(info["jours"] or {}))
+          SITES = {
+            "Louvre": "https://www.louvre.fr/", "Quai Branly": "https://www.quaibranly.fr/fr/",
+            "Cité des sciences": "https://www.cite-sciences.fr/fr/accueil", "Palais de la Découverte": "https://www.palais-decouverte.fr/fr/",
+            "Palais de Tokyo": "https://palaisdetokyo.com/", "Guimet": "https://www.guimet.fr/",
+            "Jacquemart-André": "https://www.musee-jacquemart-andre.com/", "Marmottan": "https://www.marmottan.fr/",
+            "Rodin": "https://www.musee-rodin.fr/", "Picasso": "https://www.museepicassoparis.fr/",
+            "Cluny": "https://www.musee-moyenage.fr/", "Armée": "https://www.musee-armee.fr/",
+            "Arts et Métiers": "https://www.arts-et-metiers.net/", "Cité de l'architecture": "https://www.citedelarchitecture.fr/fr",
+            "Institut du Monde Arabe": "https://www.imarabe.org/fr", "Jeu de Paume": "https://jeudepaume.org/",
+            "MEP": "https://www.mep-fr.org/", "Luxembourg": "https://museeduluxembourg.fr/",
+            "Maillol": "https://www.museemaillol.com/", "Chasse et Nature": "https://www.chassenature.org/",
+            "Air et Espace": "https://www.museeairespace.fr/", "Marine": "https://www.musee-marine.fr/",
+            "Versailles": "https://www.chateauversailles.fr/", "Albert-Kahn": "https://albert-kahn.hauts-de-seine.fr/",
+            "MAC VAL": "https://www.macval.fr/", "Philharmonie": "https://philharmoniedeparis.fr/fr",
+            "Arts Décoratifs (site)": "https://madparis.fr/", "Fondation Cartier": "https://www.fondationcartier.com/",
+          }
+          def get(u):
+              time.sleep(1)
+              r = urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": UA, "Accept-Language": "fr-FR,fr"}), timeout=25)
+              return r.status, r.geturl(), r.read(600000).decode(r.headers.get_content_charset() or "utf-8", "replace")
+          def statut(u):
+              try:
+                  c, fin, _ = get(u); return f"{c} {fin}"
+              except urllib.error.HTTPError as e:
+                  return f"{e.code} ({e.headers.get('server')}{', ' + e.headers.get('cf-mitigated') if e.headers.get('cf-mitigated') else ''})"
+              except Exception as e:
+                  return f"ERREUR {type(e).__name__}"
+          res = {}
+          for nom, u in SITES.items():
+              r = {"accueil": u}
+              try:
+                  c, fin, page = get(u)
+                  r["statut"] = c
+                  liens = {urllib.parse.urljoin(fin, html.unescape(l)) for l in re.findall(r'href="([^"#]+)"', page)}
+                  billet = sorted(l for l in liens if re.search(r"billet|ticket|reserv|booking|boutique", l, re.I) and not re.search(r"\.(pdf|jpg|png)$", l, re.I))
+                  enfants = sorted(l for l in liens if re.search(r"enfant|famill|jeune|kids|ateliers?\b|petits", l, re.I))
+                  hotes = sorted({urllib.parse.urlsplit(l).netloc for l in billet if urllib.parse.urlsplit(l).netloc != urllib.parse.urlsplit(fin).netloc})
+                  r["billetterie"] = billet[:12]; r["enfants"] = enfants[:12]
+                  r["hotes_billetterie"] = {h: statut(f"https://{h}/") for h in hotes[:4]}
+              except urllib.error.HTTPError as e:
+                  r["statut"] = f"{e.code} ({e.headers.get('server')})"
+              except Exception as e:
+                  r["statut"] = f"ERREUR {type(e).__name__}: {e}"
+              res[nom] = r
+              print(nom, r.get("statut"), r.get("hotes_billetterie"))
+          pathlib.Path("sonde").mkdir(exist_ok=True)
+          pathlib.Path("sonde/musees.json").write_text(json.dumps(res, ensure_ascii=False, indent=1))
           PY
       - name: Enregistrer
         run: |
           git config user.name "sonde[bot]"; git config user.email "sonde@users.noreply.github.com"
-          git add sonde && git commit -m "Réponses AJAX Orsay / Orangerie" && git push
+          git add sonde && git commit -m "Exploration des billetteries des musées" && git push
