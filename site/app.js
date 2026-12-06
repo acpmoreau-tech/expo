@@ -199,6 +199,7 @@ function badges(it, now) {
   if ((it.prix || "").startsWith("Gratuit")) b.push(`<span class="badge vert">${esc(it.prix)}</span>`);
   if (it.reservation === "Obligatoire") b.push(`<span class="badge">Réservation obligatoire</span>`);
   if (it.tempsReel) b.push(`<span class="badge bleu">Créneaux en temps réel</span>`);
+  if (it.billetterie) b.push(`<span class="badge">Créneaux sur la billetterie</span>`);
   if (it.ageMin != null) b.push(`<span class="badge">Dès ${it.ageMin} ans</span>`);
   return b.join("");
 }
@@ -365,7 +366,8 @@ function ouvrirFiche(id) {
         <button class="btn ${av ? "on" : ""}" data-action="avoir">🔖 ${av ? "À voir" : "Marquer « à voir »"}</button>
       </div>
       ${it.description ? `<p class="description">${esc(it.description).replace(/\n/g, "<br>")}</p>` : ""}
-      ${creneaux.length ? `<h3>Créneaux</h3><ul class="liste-creneaux">${creneaux.map(ligneJour).join("")}</ul>
+      ${encartBilletterie(it)}
+      ${creneaux.length ? `${it.billetterie ? "" : "<h3>Créneaux</h3>"}<ul class="liste-creneaux">${creneaux.map(ligneJour).join("")}</ul>
           <p class="note">${it.tempsReel ? "Disponibilités relevées ce matin sur la billetterie officielle." : "Séances de l'agenda officiel : disponibilité à vérifier sur la billetterie."}</p>` : ""}
       ${horaires.length ? `<h3>Prochaines ouvertures</h3><ul class="liste-creneaux">${horaires.map(([d, f]) => `<li><span>${fmtJour(d)}</span><span>${fmtHeure(d)}${f && f.slice(0, 10) === d.slice(0, 10) && f > d ? "–" + fmtHeure(f) : ""}</span></li>`).join("")}</ul>` : ""}
       ${it.prixDetail || it.prix ? `<h3>Prix</h3><p>${esc(it.prixDetail || it.prix)}</p>` : ""}
@@ -375,6 +377,16 @@ function ouvrirFiche(id) {
   dlg.dataset.id = it.id;
   if (!dlg.open) dlg.showModal();
   dlg.scrollTop = 0;
+}
+
+// Billetterie que l'application ne peut pas lire : explication et lien direct vers ses créneaux.
+function encartBilletterie(it) {
+  if (!it.billetterie) return "";
+  const raison = it.billetterie.raison === "protegee"
+    ? "Sa billetterie est protégée contre les robots : l'application ne peut pas lire ses créneaux."
+    : "L'application ne sait pas encore lire sa billetterie.";
+  return `<h3>Créneaux</h3><div class="encart-billetterie"><p>${raison}</p>
+    <a class="btn principal" href="${esc(it.billetterie.url)}" target="_blank" rel="noopener">Voir les créneaux sur la billetterie officielle</a></div>`;
 }
 
 // Une ligne par jour : 3 horaires libres ou moins sur la ligne, sinon un résumé qui déplie la grille des heures.

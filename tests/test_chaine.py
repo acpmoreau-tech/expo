@@ -71,7 +71,7 @@ def enregistrements_opendata() -> list[dict]:
             "id": "1003", "title": "Atelier modelage", "qfap_tags": "Enfants;Atelier",
             "audience": "Public enfants. À partir de 6 ans.", "address_name": "Musée Bourdelle",
             "address_zipcode": "75015", "date_start": _utc(_jour(-10)), "date_end": _utc(_jour(40)),
-            "price_type": "payant", "access_type": "obligatoire",
+            "price_type": "payant", "access_type": "obligatoire", "access_link": "https://exemple.test/resa-modelage",
             "occurrences": ";".join(_occ(_jour(i), "14:00", "15:30") for i in (2, 9, 45)),
         },
         {  # Atelier dont le lien de réservation pointe vers un produit SecuTix : les créneaux réels s'y rattachent
@@ -227,6 +227,12 @@ class ChaineComplete(unittest.TestCase):
         ], "mad": {"nom": "Musée des Arts Décoratifs", "base": MAD, "catalogue": "/catalogue-billetterie",
                    "lieu": "Musée des Arts décoratifs", "actif": True},
             "grandpalais": {"nom": "Grand Palais", "base": GP, "actif": True},
+            "sans_lecture": [
+                {"nom": "Musée de l'Orangerie", "lieu": "orangerie", "raison": "protegee",
+                 "url": "https://billetterie.test-orangerie.fr/"},
+                {"nom": "Musée Bourdelle", "lieu": "bourdelle", "raison": "non_lue"},
+                {"nom": "Centre Pompidou", "lieu": "pompidou", "raison": "non_lue"},
+            ],
         }), encoding="utf-8")
         self.export = self.racine / "site" / "data" / "expos.json"
         self.notion = FausseNotion()
@@ -359,13 +365,19 @@ class ChaineComplete(unittest.TestCase):
         self.assertEqual(expo["fin"], _jour(7).isoformat())
         self.assertEqual(expo["ouvertures"][-1], [f"{_jour(2)}T09:00", f"{_jour(2)}T18:00"])  # heure murale Paris
         self.assertNotIn("tempsReel", expo)
+        # Billetterie qui ne peut pas être lue : lien direct vers ses créneaux, avec la raison.
+        self.assertEqual(expo["billetterie"], {"url": "https://billetterie.test-orangerie.fr/", "raison": "protegee"})
 
         self.assertEqual(par_id["qfap:1002"]["type"], "Événement")
         atelier = par_id["qfap:1003"]
         self.assertEqual((atelier["type"], atelier["ageMin"], atelier["enfants"]), ("Atelier enfants", 6, True))
+        # Sans adresse de billetterie configurée : le lien de réservation de la fiche.
+        self.assertEqual(atelier["billetterie"], {"url": atelier["lienResa"], "raison": "non_lue"})
 
         k = par_id[kandinsky]
         self.assertTrue(k["tempsReel"])
+        self.assertNotIn("billetterie", k)  # créneaux lus : pas de renvoi vers la billetterie
+        self.assertNotIn("billetterie", par_id["qfap:1009"])
         self.assertEqual(k["image"], "https://exemple.test/k.jpg")
         self.assertEqual(k["lieu"], "Centre Pompidou")
         for rattachee in ("qfap:1006", "qfap:1007", "qfap:1008", "qfap:1009"):

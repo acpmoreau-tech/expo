@@ -39,6 +39,7 @@ test.describe("Onglet Expos", () => {
     const monet = carteNommee(page, "Monet, les Nymphéas");
     await expect(monet.locator(".statut")).toHaveText("Ouvert maintenant jusqu'à 18h00");
     await expect(monet.locator(".badges")).toContainText("Ferme dans 5 j");
+    await expect(monet.locator(".badges")).toContainText("Créneaux sur la billetterie");
     await expect(monet.locator(".lieu")).toHaveText("Musée de l'Orangerie · 1er");
 
     const pompidou = carteNommee(page, "Kandinsky en temps réel");
@@ -161,6 +162,19 @@ test.describe("Fiche détaillée", () => {
     await expect(fiche).toContainText("09h00–18h00");
     await expect(fiche).toContainText("Plein tarif : 12,50 €");
     await expect(fiche.getByRole("link", { name: "Itinéraire" })).toHaveAttribute("href", /google\.com\/maps\/dir/);
+  });
+
+  test("billetterie illisible : bouton direct vers ses créneaux", async ({ page }) => {
+    await ouvrir(page);
+    await carteNommee(page, "Monet, les Nymphéas").locator("h2").click();
+    const fiche = page.locator("#fiche");
+    await expect(fiche.locator(".encart-billetterie")).toContainText("protégée contre les robots");
+    await expect(fiche.getByRole("link", { name: "Voir les créneaux sur la billetterie officielle" }))
+      .toHaveAttribute("href", "https://exemple.test/billetterie-orangerie");
+    await fiche.getByRole("button", { name: "Fermer" }).click();
+    // Fiche dont les créneaux sont lus : pas d'encart.
+    await carteNommee(page, "Kandinsky en temps réel").locator("h2").click();
+    await expect(fiche.locator(".encart-billetterie")).toHaveCount(0);
   });
 });
 

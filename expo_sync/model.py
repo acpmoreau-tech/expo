@@ -39,6 +39,7 @@ class Item:
     description: str = ""
     image: str | None = None
     creneaux_temps_reel: bool = False
+    billetterie: dict | None = None  # {"url", "raison"} quand les créneaux ne peuvent pas être lus
 
 
 @dataclass
@@ -125,6 +126,20 @@ def titres_proches(a: str, b: str) -> bool:
         return False
     court = min(ma, mb, key=len)
     return len(court) >= 2 and len(ma & mb) >= 0.8 * len(court)
+
+
+def marquer_billetteries(items: list[Item], regles: list[dict]) -> None:
+    """Fiches d'un lieu dont la billetterie ne peut pas être lue (protégée contre les robots, ou format non
+    pris en charge) : on garde le lien direct vers ses créneaux, pour un bouton « Voir les créneaux »."""
+    for it in items:
+        if it.creneaux_temps_reel:
+            continue
+        for r in regles:
+            if fold(r["lieu"]) in fold(it.lieu):
+                url = r.get("url") or it.lien_resa or it.page
+                if url:
+                    it.billetterie = {"url": url, "raison": r["raison"]}
+                break
 
 
 def lieu_proche(a: str, b: str) -> bool:
