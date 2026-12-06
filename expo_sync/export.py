@@ -7,12 +7,14 @@ Les heures sont écrites en heure de Paris, sans décalage (« 2026-12-02T10:30 
 from __future__ import annotations
 
 import json
+import urllib.parse
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from .model import PARIS, Item, Slot
 
 HORIZON_JOURS = 60  # ouvertures et créneaux exportés
+REPRISE_JOURS = 3  # âge maximal d'un relevé repris quand une billetterie est indisponible
 
 
 def _quand(value: datetime | date | None) -> str | None:
@@ -76,8 +78,43 @@ def _slot(s: Slot) -> dict:
     return {k: v for k, v in data.items() if v is not None}
 
 
-def write(path: Path, items: list[Item], slots: list[Slot], erreurs: list[str]) -> int:
-    """Écrit l'export et renvoie le nombre d'octets."""
+def _hote(url: str | None) -> str:
+    return urllib.parse.urlsplit(url or "").netloc
+
+
+def _reprendre(precedent: dict, payload: dict, hotes: set[str], aujourd_hui: date) -> None:
+    """Billetterie indisponible aujourd'hui (file d'attente, panne) : on garde ses créneaux du relevé précédent
+    pour les jours qu'aucune source n'a donnés aujourd'hui, avec la date de ce relevé (« releve »)."""
+    genere = precedent.get("genere") or ""
+    try:
+        age = (aujourd_hui - date.fromisoformat(genere[:10])).days
+    except ValueError:
+        return
+    if age > REPRISE_JOURS:
+        return
+    deja = {(c["item"], c["debut"][:10]) for c in payload["creneaux"]}
+    repris = [dict(c, releve=c.get("releve", genere)) for c in precedent.get("creneaux", [])
+              if _hote(c.get("lien")) in hotes and c["debut"][:10] >= aujourd_hui.isoformat()
+              and (c["item"], c["debut"][:10]) not in deja]
+    if not repris:
+        return
+    concernes = {c["item"] for c in repris}
+    items = {i["id"]: i for i in payload["items"]}
+    for i in precedent.get("items", []):
+        if i["id"] in concernes and i["id"] not in items:
+            payload["items"].append(i)
+            items[i["id"]] = i
+    for item_id in concernes:
+        if item_id in items:
+            items[item_id]["tempsReel"] = True
+            items[item_id].pop("billetterie", None)
+    payload["creneaux"] = sorted(payload["creneaux"] + [c for c in repris if c["item"] in items], key=lambda c: c["debut"])
+
+
+def write(path: Path, items: list[Item], slots: list[Slot], erreurs: list[str],
+          hotes_en_erreur: set[str] | None = None) -> int:
+    """Écrit l'export et renvoie le nombre d'octets. Les créneaux des billetteries de `hotes_en_erreur`
+    sont repris du précédent export (voir `_reprendre`)."""
     now = datetime.now(PARIS)
     limite = now + timedelta(days=HORIZON_JOURS)
     aujourd_hui = now.date()
@@ -96,6 +133,12 @@ def write(path: Path, items: list[Item], slots: list[Slot], erreurs: list[str]) 
         "creneaux": [_slot(s) for s in creneaux],
         "erreurs": erreurs,
     }
+    if hotes_en_erreur and path.exists():
+        try:
+            precedent = json.loads(path.read_text(encoding="utf-8"))
+        except ValueError:
+            precedent = {}
+        _reprendre(precedent, payload, hotes_en_erreur, aujourd_hui)
     path.parent.mkdir(parents=True, exist_ok=True)
     text = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
     path.write_text(text, encoding="utf-8")

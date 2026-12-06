@@ -61,7 +61,11 @@ jours ou semaines). Une **section enfants** liste les ateliers et visites pour e
   Boutiques dans `config/billetteries.json` (Pompidou, Paris Musées, Bourse de Commerce, Muséum, Musée de l'Homme).
   Un même titre publié sous plusieurs `productId` (une période chacun) = une seule fiche. Option `billet_general`
   (Bourse de Commerce, Musée de l'Homme) : les créneaux du billet unique sont recopiés sur les expositions
-  open data du même lieu qui n'ont pas de billet propre. Essai réel du 2026-12-05 (soir, Paris Musées en file
+  open data du même lieu qui n'ont pas de billet propre.
+  Billetterie en file d'attente ou en panne (2026-12-06) : `export._reprendre()` garde ses créneaux du précédent
+  `site/data/expos.json` (≤ 3 jours, jours qu'aucune source n'a donnés) avec le champ `releve` (date du relevé),
+  affiché « Relevé du … » dans la fiche. Serveurs concernés : `__main__.hotes_en_erreur()` (nom de la source en
+  tête du message d'erreur). Éviter de relancer la synchro en journée : files d'attente SecuTix fréquentes. Essai réel du 2026-12-05 (soir, Paris Musées en file
   d'attente) : 6 min, 204 fiches, 2 323 créneaux.
 - `mad.py` (2026-12-05) : Musée des Arts Décoratifs. Catalogue `/catalogue-billetterie` → `/detail-activite/…`
   (`ACTIVITE_ID`, `CAISSE_ID`, balises og:) → services web publics `ws-dates-for-activite` et
