@@ -13,60 +13,34 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Lieux des billets de la Marine
-        run: |
-          python3 - <<'PY'
-          import re, time
-          from expo_sync import secutix
-          base = "https://billetterie.musee-marine.fr"
-          cat = secutix._get(base + "/list/otherProducts?lang=fr")
-          for path, pid in sorted(set(secutix.PRODUCT_RE.findall(cat))):
-              time.sleep(1)
-              page = secutix._get(base + path)
-              it, j = secutix.parse_product(page, base=base, product_id=pid, lieu_defaut="?")
-              print(f"{pid:>12} | {it.lieu[:45]:45} | {it.adresse[:40]:40} | {it.titre[:60]}")
-          PY
-      - name: Tickeasy (accueil, familles, scripts)
+      - name: Tickeasy (validateFamily)
         run: |
           python3 - <<'PY'
           import re, time, html, urllib.request, urllib.parse, http.cookiejar, pathlib
           UA = "ExposParis/1.0 (application privee familiale, une lecture par jour)"
-          out = pathlib.Path("sonde/tickeasy2"); out.mkdir(parents=True, exist_ok=True)
-          SITES = {"rodin": "https://musee-rodin.tickeasy.com", "montmartre": "https://museedemontmartre.tickeasy.com",
-                   "armee": "https://billetterie.musee-armee.fr"}
-          for nom, base in SITES.items():
-              op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
-              def get(u):
-                  time.sleep(1)
-                  r = op.open(urllib.request.Request(u, headers={"User-Agent": UA, "Accept-Language": "fr-FR,fr"}), timeout=30)
-                  return r.geturl(), r.read(1500000).decode(r.headers.get_content_charset() or "utf-8", "replace")
+          out = pathlib.Path("sonde/tickeasy3"); out.mkdir(parents=True, exist_ok=True)
+          op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+          def get(u, data=None, hdr=None):
+              time.sleep(1)
+              h = {"User-Agent": UA, "Accept-Language": "fr-FR,fr"}; h.update(hdr or {})
+              r = op.open(urllib.request.Request(u, data=data, headers=h), timeout=30)
+              return r.geturl(), r.status, r.read(1500000).decode(r.headers.get_content_charset() or "utf-8", "replace")
+          base = "https://museedemontmartre.tickeasy.com"
+          fin, st, page = get(base + "/fr-FR/accueil")
+          scripts = [urllib.parse.urljoin(fin, html.unescape(s)) for s in re.findall(r'<script[^>]+src="(/[^"]+)"', page)]
+          for i, s in enumerate(scripts, 1):
               try:
-                  _, rob = get(base + "/robots.txt"); print(nom, "robots:", rob[:400].replace("\n", " | "))
+                  _, _, js = get(s); (out / f"montmartre-s{i:02d}.js").write_text(f"// {s}\n" + js)
+                  for m in re.finditer(r"validateFamily", js):
+                      print("JS", s[:80], js[max(0, m.start()-200):m.start()+1500].replace("\n", " ")[:1700]); break
               except Exception as e:
-                  print(nom, "robots ERREUR", e)
-              try:
-                  fin, page = get(base + "/fr-FR")
-              except Exception as e:
-                  print(nom, "ERREUR accueil", e); continue
-              (out / f"{nom}-accueil.html").write_text(f"<!-- {fin} -->\n" + page)
-              liens = sorted({html.unescape(l) for l in re.findall(r'href="([^"#]*(?:famille|produit|product|evenement|event)[^"#]*)"', page, re.I)})
-              print(nom, fin, len(page), "liens:", liens[:30])
-              for i, l in enumerate(liens[:6], 1):
-                  try:
-                      f2, p2 = get(urllib.parse.urljoin(fin, l)); (out / f"{nom}-p{i:02d}.html").write_text(f"<!-- {f2} -->\n" + p2)
-                      print(nom, "page", i, f2, len(p2), re.findall(r'<h1[^>]*class="title"[^>]*>\s*([^<]{0,80})', p2)[:8])
-                  except Exception as e:
-                      print(nom, "ERREUR", l, e)
-              if nom == "rodin":
-                  scripts = {urllib.parse.urljoin(fin, html.unescape(s)) for s in re.findall(r'<script[^>]+src="(/BundleEx/[^"]+)"', page + p2)}
-                  for i, s in enumerate(sorted(scripts), 1):
-                      try:
-                          _, js = get(s); (out / f"{nom}-s{i:02d}.js").write_text(f"// {s}\n" + js); print(nom, "script", s, len(js))
-                      except Exception as e:
-                          print(nom, "ERREUR", s, e)
+                  print("ERREUR", s, e)
+          # Formulaire de la famille : champs cachés
+          for f in re.findall(r'<form[^>]*family-form[^>]*>.*?</form>', page, re.S)[:1]:
+              print("FORM", re.sub(r"\s+", " ", f)[:1500])
           PY
       - name: Enregistrer
         if: always()
         run: |
           git config user.name "sonde[bot]"; git config user.email "sonde@users.noreply.github.com"
-          git add sonde && git commit -m "Pages Tickeasy (2)" && git push
+          git add sonde && git commit -m "Pages Tickeasy (3)" && git push
