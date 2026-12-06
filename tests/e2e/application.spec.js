@@ -181,6 +181,31 @@ test.describe("Fiche détaillée", () => {
   });
 });
 
+test.describe("Notes de la presse", () => {
+  test("note Télérama sur la carte et dans la fiche, avec le lien vers la critique", async ({ page }) => {
+    await ouvrir(page);
+    const carteNotee = carteNommee(page, "Photographies du Nord");
+    await expect(carteNotee.locator(".badge.critique")).toHaveText("Télérama ★★★★☆");
+    await expect(carteNotee.locator(".badge.critique")).toHaveAttribute("title", "Note de Télérama : 4 sur 5");
+    await expect(carteNommee(page, "Monet, les Nymphéas").locator(".badge.critique")).toHaveCount(0);
+    await carteNotee.locator("h2").click();
+    const fiche = page.locator("#fiche");
+    await expect(fiche.locator(".critiques")).toContainText("Télérama");
+    await expect(fiche.locator(".critiques")).toContainText("4/5");
+    await expect(fiche.getByRole("link", { name: "Lire la critique sur Télérama" }))
+      .toHaveAttribute("href", "https://exemple.test/critique-photo");
+  });
+
+  test("tri « Mieux notées » : les expositions notées d'abord", async ({ page }) => {
+    await ouvrir(page);
+    await page.locator("#btn-filtres").click();
+    await page.locator("#f-tri").selectOption("note");
+    await expect(cartes(page).locator("h2")).toHaveText([
+      "Photographies du Nord", "Voyage immersif", "Monet, les Nymphéas", "Kandinsky en temps réel",
+    ]);
+  });
+});
+
 test.describe("Favoris", () => {
   test("ajout depuis une carte, liste Favoris, conservation après rechargement, retrait", async ({ page }) => {
     await ouvrir(page);

@@ -70,5 +70,19 @@ class ConfigurationBilletteries(unittest.TestCase):
         for lieu in ("musee rodin", "chasse et de la nature", "musee de montmartre", "egouts"):
             self.assertIn(lieu, lieux)
 
+class ConfigurationCritiques(unittest.TestCase):
+    def test_telerama(self):
+        config = json.loads((RACINE / "config" / "critiques.json").read_text(encoding="utf-8"))
+        t = config["telerama"]
+        self.assertTrue(t["actif"])
+        self.assertEqual(t["base"], "https://www.telerama.fr")
+        self.assertGreaterEqual(t["pause"], 10)  # délai demandé par le robots.txt de Télérama
+        self.assertTrue(t["listes"])
+
+    def test_memo_suivi_par_la_synchro(self):
+        # La synchro quotidienne commite la mémoire des critiques lues, sinon elles seraient relues chaque jour.
+        self.assertIn("data/critiques.json", (RACINE / ".github" / "workflows" / "sync.yml").read_text(encoding="utf-8"))
+        self.assertIsInstance(json.loads((RACINE / "data" / "critiques.json").read_text(encoding="utf-8")), dict)
+
 if __name__ == "__main__":
     unittest.main()

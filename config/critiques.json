@@ -1,0 +1,15 @@
+{
+  "_commentaire": "Notes de la presse lues chaque matin (voir expo_sync/critiques.py). Télérama : seules les données publiques des critiques (titre, lieu, dates, note de 1 à 5) sont lues, jamais le texte des articles réservés aux abonnés ; 'listes' = pages de la rubrique parcourues ; 'pause' = secondes entre deux pages (robots.txt demande 10 s) ; 'max_nouvelles' = critiques nouvelles lues au plus par jour (les autres le lendemain).",
+  "telerama": {
+    "nom": "Télérama",
+    "base": "https://www.telerama.fr",
+    "listes": [
+      "/expositions/",
+      "/expositions/page-2",
+      "/expositions/page-3"
+    ],
+    "pause": 10,
+    "max_nouvelles": 60,
+    "actif": true
+  }
+}

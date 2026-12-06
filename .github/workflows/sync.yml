@@ -38,7 +38,7 @@ jobs:
         run: |
           git config user.name "expo-sync[bot]"
           git config user.email "expo-sync@users.noreply.github.com"
-          git add data/etat.json site/data/expos.json
+          git add data/etat.json data/critiques.json site/data/expos.json
           if git diff --cached --quiet; then echo "change=non" >> "$GITHUB_OUTPUT"; exit 0; fi
           git commit -m "Synchro du $(date +%F)"
           git push --force origin HEAD:refs/heads/robot/synchro-donnees

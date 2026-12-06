@@ -20,7 +20,7 @@ from dataclasses import asdict
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from . import alerts, export, grandpalais, mad, opendata, secutix, seetickets
+from . import alerts, critiques, export, grandpalais, mad, opendata, secutix, seetickets
 from .model import PARIS, marquer_billetteries
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -63,6 +63,11 @@ def collect():
         s_items, s_slots, s_err = source.collect(config, items)
         items, slots, erreurs = items + s_items, slots + s_slots, erreurs + s_err
     marquer_billetteries(items, billetteries.get("sans_lecture", []))
+    # Notes de la presse (données publiques des critiques), mémorisées d'un jour à l'autre.
+    chemin_memo = ROOT / "data" / "critiques.json"
+    memo = load_json(chemin_memo, {})
+    erreurs += critiques.collect(load_json(ROOT / "config" / "critiques.json", {}), items, memo)
+    chemin_memo.write_text(json.dumps(memo, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     return items, slots, erreurs
 
 

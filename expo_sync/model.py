@@ -40,6 +40,7 @@ class Item:
     image: str | None = None
     creneaux_temps_reel: bool = False
     billetterie: dict | None = None  # {"url", "raison"} quand les créneaux ne peuvent pas être lus
+    critiques: list[dict] = field(default_factory=list)  # notes de la presse : {"source", "note", "sur", "url"}
 
 
 @dataclass

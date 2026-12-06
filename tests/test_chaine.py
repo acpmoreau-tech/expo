@@ -32,6 +32,11 @@ FILE = "https://billetterie.test-file.fr"
 MAD = "https://billetterie.test-mad.fr"
 GP = "https://www.test-grandpalais.fr"
 ORSAY = "https://billetterie.test-orsay.fr"
+TELERAMA = "https://www.test-telerama.fr"
+CRITIQUE_CEZANNE = f"{TELERAMA}/arts-expositions/au-grand-palais-cezanne_cri-7001.php"
+CRITIQUE_LYON = f"{TELERAMA}/arts-expositions/a-lyon-une-expo_cri-7002.php"
+CRITIQUE_BAL = f"{TELERAMA}/arts-expositions/au-bal-guido-guidi_cri-7003.php"
+ACTU_TELERAMA = f"{TELERAMA}/arts-expositions/les-meilleures-expositions-du-mois-7004.php"
 NOTION_API = "https://api.notion.com/v1"
 CHAMPS_PERSO = {"Favori", "À voir", "Note perso"}
 
@@ -178,6 +183,28 @@ def page_grand_palais_creneaux() -> str:
             f"{json.dumps(reglages)}</script></body></html>")
 
 
+def liste_telerama(urls: list[str]) -> str:
+    """Page de rubrique Télérama : la liste des articles est publiée en JSON-LD (ItemList)."""
+    liste = {"@context": "https://schema.org", "@type": "ItemList",
+             "itemListElement": [{"@type": "ListItem", "position": i, "url": u} for i, u in enumerate(urls, 1)]}
+    return f'<html><head><script type="application/ld+json" data-tag="itemList">{json.dumps(liste)}</script></head></html>'
+
+
+def critique_telerama(url: str, titre: str, lieu: str, debut: date, fin: date, note: int | None) -> str:
+    """Article réservé aux abonnés ; seules les données publiques (JSON-LD) portent la note."""
+    article = {"@context": "https://schema.org", "@type": "NewsArticle", "headline": titre, "isAccessibleForFree": False}
+    blocs = [article]
+    if note is not None:
+        blocs.append({"@context": "https://schema.org", "@type": "TheaterEvent", "name": titre,
+                      "startDate": str(debut), "endDate": str(fin),
+                      "location": {"@type": "PerformingArtsTheater", "name": lieu, "address": "Paris"},
+                      "workPerformed": {"@type": "CreativeWork", "url": url, "name": titre,
+                                        "aggregateRating": {"@type": "AggregateRating", "ratingValue": note,
+                                                            "ratingCount": 1, "worstRating": 1, "bestRating": 5}}})
+    scripts = "".join(f'<script type="application/ld+json">{json.dumps(b)}</script>' for b in blocs)
+    return f"<html><head>{scripts}</head><body><p>Article réservé aux abonnés.</p></body></html>"
+
+
 class FausseNotion:
     """API Notion en mémoire : bases, pages, requêtes paginées, mises à jour, archivage."""
 
@@ -255,6 +282,9 @@ class ChaineComplete(unittest.TestCase):
                 {"nom": "Centre Pompidou", "lieu": "pompidou", "raison": "non_lue"},
             ],
         }), encoding="utf-8")
+        (self.racine / "config" / "critiques.json").write_text(json.dumps({"telerama": {
+            "nom": "Télérama", "base": TELERAMA, "listes": ["/expositions/"], "pause": 10, "max_nouvelles": 40,
+            "actif": True}}), encoding="utf-8")
         self.export = self.racine / "site" / "data" / "expos.json"
         self.notion = FausseNotion()
         self.opendata_en_panne = False
@@ -316,6 +346,8 @@ class ChaineComplete(unittest.TestCase):
             raise http.Redirection(url, "https://peak.test-secutix.com/pkpcontroller/selectqueue.do?q=1", "")
         if url.startswith(ORSAY):
             return self._orsay(url, params or {})
+        if url.startswith(TELERAMA):
+            return self._telerama(url)
         if url.startswith(MAD):
             return self._mad(url, params or {})
         if url.startswith(GP):
@@ -378,6 +410,22 @@ class ChaineComplete(unittest.TestCase):
                      for h, d in horaires[(params["idEvt"], jour)]]
             return json.dumps({"erreur": [], "liste": liste, "debut": "Jour"}).encode()
         raise AssertionError(f"Requête Orsay inattendue : {url} {params}")
+
+    def _telerama(self, url: str) -> bytes:
+        pages = {
+            f"{TELERAMA}/robots.txt": "User-agent: ClaudeBot\nDisallow: /\n\nUser-agent: *\nCrawl-delay: 10\nDisallow: /search/\n",
+            f"{TELERAMA}/expositions/": liste_telerama([CRITIQUE_CEZANNE, ACTU_TELERAMA, CRITIQUE_LYON, CRITIQUE_BAL]),
+            # Même exposition que la fiche open data « Cézanne et nous » (accent près) : note 3/5.
+            CRITIQUE_CEZANNE: critique_telerama(CRITIQUE_CEZANNE, "Cezanne et nous", "Grand Palais",
+                                                _jour(-50), _jour(40), 3),
+            # Critique hors Paris : pas de note publique.
+            CRITIQUE_LYON: critique_telerama(CRITIQUE_LYON, "Une expo à Lyon", "Musée de Lyon", _jour(-5), _jour(50), None),
+            # Lieu absent de la liste blanche : notée, mais rattachée à aucune fiche.
+            CRITIQUE_BAL: critique_telerama(CRITIQUE_BAL, "Guido Guidi", "Le Bal", _jour(-20), _jour(30), 5),
+        }
+        if url not in pages:
+            raise AssertionError(f"Page Télérama inattendue : {url}")
+        return pages[url].encode()
 
     def _grand_palais(self, url: str, headers: dict, options: dict) -> bytes:
         if url == f"{GP}/robots.txt":
@@ -514,6 +562,25 @@ class ChaineComplete(unittest.TestCase):
         # Pas de détail horaire demandé pour un jour complet, passé ou au-delà de 30 jours.
         for jour in (_jour(-1), _jour(0)):
             self.assertNotIn(f"productId=501&date={jour:%d.%m.%Y}", " ".join(self.requetes))
+
+    def test_notes_telerama_rattachees_et_memorisees(self):
+        self.lancer("--dry-run")
+        d = self.lire_export()
+        notes = {i["id"]: i["critiques"] for i in d["items"] if i.get("critiques")}
+        self.assertEqual(notes, {"qfap:1008": [{"source": "Télérama", "note": 3, "sur": 5, "url": CRITIQUE_CEZANNE}]})
+        # Seules les critiques (« _cri- ») sont ouvertes, pas les autres articles de la rubrique.
+        self.assertNotIn(ACTU_TELERAMA, self.requetes)
+        # Les critiques lues sont mémorisées (avec ou sans note) : une note ne change pas.
+        memo = json.loads((self.racine / "data" / "critiques.json").read_text(encoding="utf-8"))
+        self.assertEqual(memo[CRITIQUE_CEZANNE]["note"], 3)
+        self.assertEqual(memo[CRITIQUE_BAL]["lieu"], "Le Bal")
+        self.assertIsNone(memo[CRITIQUE_LYON]["note"])
+        # Le lendemain : seule la liste est relue, pas les articles déjà vus ; la note reste affichée.
+        self.requetes.clear()
+        self.lancer("--dry-run")
+        self.assertIn(f"{TELERAMA}/expositions/", self.requetes)
+        self.assertFalse(any("_cri-" in u for u in self.requetes), self.requetes)
+        self.assertEqual({i["id"] for i in self.lire_export()["items"] if i.get("critiques")}, {"qfap:1008"})
 
     def test_file_d_attente_signalee_sans_bloquer_les_autres_sources(self):
         config = json.loads((self.racine / "config" / "billetteries.json").read_text(encoding="utf-8"))

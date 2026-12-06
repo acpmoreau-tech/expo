@@ -56,6 +56,10 @@ main { max-width: 1200px; margin: 0 auto; padding: 10px 12px 20px; }
 .badge.alerte { background: #fbe3dc; color: var(--rouge); font-weight: 600; }
 .badge.vert { background: #dcf1ec; color: var(--vert); font-weight: 600; }
 .badge.bleu { background: #e1eaf8; color: var(--bleu); }
+.badge.critique { background: #fdf3d3; color: #7a5a00; letter-spacing: .02em; }
+.critiques { border: 1px solid var(--bord); border-radius: 10px; padding: 8px 12px; margin: 10px 0; }
+.critiques p { margin: 4px 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.critiques .etoiles { color: #c99a06; font-size: 1.05rem; letter-spacing: .05em; }
 
 #vue-carte { margin: 0 -12px; }
 #carte { height: calc(100vh - 230px); height: calc(100dvh - 230px); min-height: 320px; }
