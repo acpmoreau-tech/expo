@@ -1,0 +1,36 @@
+name: Sonde lecteur See Tickets (essai ponctuel)
+on:
+  push:
+    branches: ["claude/sonde-billetteries-lecteur-*"]
+permissions:
+  contents: write
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Lecture réelle Orsay et Orangerie
+        run: |
+          python3 - <<'PY'
+          import json, collections, pathlib
+          from expo_sync import seetickets
+          config = json.load(open("config/billetteries.json", encoding="utf-8"))["seetickets"]
+          items, slots, erreurs = seetickets.collect(config, [])
+          print("erreurs", erreurs)
+          par = collections.defaultdict(list)
+          for s in slots: par[s.item_id].append(s)
+          for it in items:
+              ss = par[it.id]
+              h = [s for s in ss if hasattr(s.debut, "hour")]
+              print(f"{it.lieu[:22]:22} | {it.type[:16]:16} | enfants={it.enfants!s:5} age={it.age_min} | {it.titre[:60]:60} | jours={len(ss)-len(h)} heures={len(h)} libres={sum(s.disponibilite=='Disponible' for s in h)}")
+          pathlib.Path("sonde").mkdir(exist_ok=True)
+          pathlib.Path("sonde/lecteur.json").write_text(json.dumps([{"id": i.id, "titre": i.titre, "type": i.type, "enfants": i.enfants, "age": i.age_min, "lien": i.lien_resa} for i in items], ensure_ascii=False, indent=1))
+          PY
+      - name: Enregistrer
+        run: |
+          git config user.name "sonde[bot]"; git config user.email "sonde@users.noreply.github.com"
+          git add sonde && git commit -m "Essai réel du lecteur See Tickets" && git push
