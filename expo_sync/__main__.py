@@ -20,7 +20,7 @@ from dataclasses import asdict
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from . import alerts, export, grandpalais, mad, opendata, secutix
+from . import alerts, export, grandpalais, mad, opendata, secutix, seetickets
 from .model import PARIS, marquer_billetteries
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -38,7 +38,8 @@ def load_json(path: Path, default):
 
 def hotes_en_erreur(billetteries: dict, erreurs: list[str]) -> set[str]:
     """Serveurs des billetteries qui n'ont pas pu être lues aujourd'hui (d'après le nom en tête de l'erreur)."""
-    sources = list(billetteries.get("secutix", [])) + [billetteries.get(k) for k in ("mad", "grandpalais", "seetickets")]
+    sources = (list(billetteries.get("secutix", [])) + list(billetteries.get("seetickets", []))
+               + [billetteries.get(k) for k in ("mad", "grandpalais")])
     hotes = set()
     for b in sources:
         if isinstance(b, dict) and b.get("nom") and b.get("base") and any(e.startswith(b["nom"]) for e in erreurs):
@@ -57,7 +58,8 @@ def collect():
         erreurs.append(f"Open data Paris : {err}")
     # Les billetteries rattachent leurs créneaux aux fiches open data quand elles les reconnaissent.
     for source, config in ((secutix, billetteries.get("secutix", [])), (mad, billetteries.get("mad")),
-                           (grandpalais, billetteries.get("grandpalais"))):
+                           (grandpalais, billetteries.get("grandpalais")),
+                           (seetickets, billetteries.get("seetickets", []))):
         s_items, s_slots, s_err = source.collect(config, items)
         items, slots, erreurs = items + s_items, slots + s_slots, erreurs + s_err
     marquer_billetteries(items, billetteries.get("sans_lecture", []))

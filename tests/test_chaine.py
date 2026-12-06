@@ -31,6 +31,7 @@ POMPIDOU = "https://billetterie.test-pompidou.fr"
 FILE = "https://billetterie.test-file.fr"
 MAD = "https://billetterie.test-mad.fr"
 GP = "https://www.test-grandpalais.fr"
+ORSAY = "https://billetterie.test-orsay.fr"
 NOTION_API = "https://api.notion.com/v1"
 CHAMPS_PERSO = {"Favori", "À voir", "Note perso"}
 
@@ -99,6 +100,12 @@ def enregistrements_opendata() -> list[dict]:
             "date_start": _utc(_jour(-60)), "date_end": _utc(_jour(40)), "price_type": "payant",
             "access_type": "conseillée", "url": f"{GP}/fr/programme/cezanne-et-nous",
         },
+        {  # Exposition d'Orsay sans billet propre : reçoit les créneaux de l'entrée horodatée (billet général)
+            "id": "1010", "title": "Mary Cassatt, l'indépendante", "qfap_tags": "Expo;Peinture",
+            "address_name": "Musée d'Orsay", "address_zipcode": "75007",
+            "date_start": _utc(_jour(-60)), "date_end": _utc(_jour(50)), "price_type": "payant",
+            "access_type": "conseillée", "url": "https://www.musee-orsay.test/cassatt",
+        },
         {  # Lieu hors liste blanche : ignoré
             "id": "1004", "title": "Expo d'une galerie inconnue", "qfap_tags": "Expo",
             "address_name": "Galerie du coin", "date_start": _utc(_jour(-5)), "date_end": _utc(_jour(30)),
@@ -148,6 +155,18 @@ def page_mad(titre: str, activite: int) -> str:
 def seance_mad(jour: date, heure: str, places: int) -> dict:
     return {"id": 1, "nom": "LOOK", "date_debut": f"{jour:%d/%m/%Y}", "heure_debut": heure,
             "places_disponibles": places, "overbooking_disponible": 0}
+
+
+def page_seetickets(titre: str, evt: int, jours: dict) -> str:
+    """Page d'un billet sur une billetterie See Tickets (« billetterie5 ») : jours en vente, jours complets."""
+    tous = {str(d): 1800000000 for d in jours}
+    complets = {str(d): 10 for d, etat in jours.items() if etat == "complet"}
+    return (f'<html><head><meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1" />'
+            f'<meta name="description" content="{titre} -&gt; PARIS - &agrave; partir du Dimanche 06 D&eacute;cembre 2026" />'
+            f'<meta property="og:image" content="https://statics.test/{evt}.png"/></head><body><script>'
+            f"var listeTimeStamps = {json.dumps(tous)};\nvar dateArrive = null;\n"
+            f"var codeEtatTimestampsIndispos = {json.dumps(complets)};\nvar evenementId = {evt};\n"
+            f"</script></body></html>")
 
 
 def page_grand_palais_creneaux() -> str:
@@ -217,7 +236,7 @@ class ChaineComplete(unittest.TestCase):
         (self.racine / "config").mkdir()
         (self.racine / "data").mkdir()  # comme dans le dépôt
         (self.racine / "config" / "lieux.json").write_text(json.dumps(
-            {"lieux": ["Orangerie", "Musée Bourdelle", "Petit Palais", "Centre Pompidou", "Arts décoratifs",
+            {"lieux": ["Musée d'Orsay", "Orangerie", "Musée Bourdelle", "Petit Palais", "Centre Pompidou", "Arts décoratifs",
                        "Grand Palais"]}), encoding="utf-8")
         (self.racine / "config" / "billetteries.json").write_text(json.dumps({"secutix": [
             {"nom": "Centre Pompidou", "base": POMPIDOU, "catalogue": "/list/otherProducts", "lieu": "Centre Pompidou",
@@ -227,6 +246,8 @@ class ChaineComplete(unittest.TestCase):
         ], "mad": {"nom": "Musée des Arts Décoratifs", "base": MAD, "catalogue": "/catalogue-billetterie",
                    "lieu": "Musée des Arts décoratifs", "actif": True},
             "grandpalais": {"nom": "Grand Palais", "base": GP, "actif": True},
+            "seetickets": [{"nom": "Musée d'Orsay", "base": ORSAY, "site": "museeorsay", "lieu": "Musée d'Orsay",
+                            "actif": True, "billet_general": "Entrée horodatée", "exclure": ["contremarque"]}],
             "sans_lecture": [
                 {"nom": "Musée de l'Orangerie", "lieu": "orangerie", "raison": "protegee",
                  "url": "https://billetterie.test-orangerie.fr/"},
@@ -287,6 +308,8 @@ class ChaineComplete(unittest.TestCase):
                 return b""
             # File d'attente SecuTix (heures chargées) : redirection vers un autre serveur, jamais suivie.
             raise http.Redirection(url, "https://peak.test-secutix.com/pkpcontroller/selectqueue.do?q=1", "")
+        if url.startswith(ORSAY):
+            return self._orsay(url, params or {})
         if url.startswith(MAD):
             return self._mad(url, params or {})
         if url.startswith(GP):
@@ -316,6 +339,36 @@ class ChaineComplete(unittest.TestCase):
                                    seance_mad(jour, "12:00", 0)]).encode()
             return json.dumps([seance_mad(jour, "14:00", 15)]).encode()
         raise AssertionError(f"Requête MAD inattendue : {url} {params}")
+
+    def _orsay(self, url: str, params: dict) -> bytes:
+        accueil, rubrique, enfants = (f"{ORSAY}/index-css5-museeorsay-pg1.html",
+                                      f"{ORSAY}/billets-css5-museeorsay-pg1-rg10.html",
+                                      f"{ORSAY}/ateliers-enfants-css5-museeorsay-pg1-rg20.html")
+        produit = lambda slug, ei: f"{ORSAY}/{slug}-css5-museeorsay-pg51-ei{ei}.html"
+        if url == f"{ORSAY}/robots.txt":
+            return b"User-agent: *\nAllow: /\nUser-agent: GPTBot\nDisallow: /\n"
+        if url == accueil:
+            return f'<a href="{rubrique}">Billets</a><a href="{ORSAY}/activites-css5-museeorsay-pg1-rg30.html">Enfants</a>'.encode()
+        if url == f"{ORSAY}/activites-css5-museeorsay-pg1-rg30.html":  # rubrique qui ne contient que des sous-rubriques
+            return f'<a href="{enfants}">Ateliers enfants</a><a href="{accueil}">Accueil</a>'.encode()
+        if url == rubrique:
+            return (f'<a href="{produit("entree-horodatee-visite", 100)}">Entrée</a>'
+                    f'<a href="{produit("contremarque-paris-museum-pass-visite", 200)}">Contremarque</a>').encode()
+        if url == enfants:
+            return f'<a href="{produit("atelier-peindre-en-plein-air-7-11-ans-atelier", 300)}">Atelier</a>'.encode()
+        if url == produit("entree-horodatee-visite", 100):
+            return page_seetickets("Entr&eacute;e horodat&eacute;e au mus&eacute;e d&#039;Orsay", 100,
+                                   {_jour(1): "complet", _jour(2): "", _jour(40): ""}).encode("latin-1")
+        if url == produit("atelier-peindre-en-plein-air-7-11-ans-atelier", 300):
+            return page_seetickets("Peindre en plein air (7-11 ans)", 300, {_jour(3): ""}).encode("latin-1")
+        if url == f"{ORSAY}/ext/billetterie5/index.php":
+            jour = date(int(params["annee"]), int(params["mois"]), int(params["jour"]))
+            self.assertEqual((params["site"], params["px"]), ("museeorsay", 11))
+            horaires = {(100, _jour(2)): [("9:30", True), ("10:00", False)], (300, _jour(3)): [("14:30", True)]}
+            liste = [{"lien": f"{ORSAY}/x-pg101-ri1.html", "horaire": h, "dispo": d}
+                     for h, d in horaires[(params["idEvt"], jour)]]
+            return json.dumps({"erreur": [], "liste": liste, "debut": "Jour"}).encode()
+        raise AssertionError(f"Requête Orsay inattendue : {url} {params}")
 
     def _grand_palais(self, url: str, headers: dict, options: dict) -> bytes:
         if url == f"{GP}/robots.txt":
@@ -356,8 +409,11 @@ class ChaineComplete(unittest.TestCase):
         kandinsky = f"secutix:billetterie.test-pompidou.fr:501"
         visite_mad = "mad:billetterie.test-mad.fr:732"
         # Le produit 502 et l'exposition « Look » du MAD sont rattachés aux fiches open data existantes.
+        entree_orsay = "seetickets:billetterie.test-orsay.fr:100"
+        atelier_orsay = "seetickets:billetterie.test-orsay.fr:300"
         self.assertEqual(set(par_id), {"qfap:1001", "qfap:1002", "qfap:1003", "qfap:1006", "qfap:1007",
-                                       "qfap:1008", "qfap:1009", kandinsky, visite_mad})
+                                       "qfap:1008", "qfap:1009", "qfap:1010", kandinsky, visite_mad,
+                                       entree_orsay, atelier_orsay})
 
         expo = par_id["qfap:1001"]
         self.assertEqual(expo["titre"], "Les Nymphéas revisités")  # HTML retiré
@@ -418,6 +474,20 @@ class ChaineComplete(unittest.TestCase):
         self.assertEqual([c[1:] for c in creneaux if c[0] == "qfap:1008"], [
             (_jour(1).isoformat(), "Disponible", 3969), (_jour(3).isoformat(), "Complet", 0),
             (_jour(5).isoformat(), "Peu de places", 40)])
+        # See Tickets (Orsay) : jours complets, heures des 30 prochains jours, résumé au-delà ;
+        # billet général recopié sur l'exposition du lieu ; ateliers enfants trouvés dans une sous-rubrique.
+        self.assertEqual(par_id[entree_orsay]["titre"], "Entrée horodatée au musée d'Orsay")
+        self.assertEqual(par_id[entree_orsay]["image"], "https://statics.test/100.png")
+        for cible in (entree_orsay, "qfap:1010"):
+            self.assertEqual([c[1:3] for c in creneaux if c[0] == cible], [
+                (_jour(1).isoformat(), "Complet"), (f"{_jour(2)}T09:30", "Disponible"),
+                (f"{_jour(2)}T10:00", "Complet"), (_jour(40).isoformat(), "Disponible")], cible)
+        self.assertTrue(par_id["qfap:1010"]["tempsReel"])
+        self.assertNotIn("billetterie", par_id["qfap:1010"])
+        atelier_o = par_id[atelier_orsay]
+        self.assertEqual((atelier_o["titre"], atelier_o["enfants"], atelier_o["ageMin"]), ("Peindre en plein air (7-11 ans)", True, 7))
+        self.assertEqual([c[1:3] for c in creneaux if c[0] == atelier_orsay], [(f"{_jour(3)}T14:30", "Disponible")])
+        self.assertFalse(any("ei200" in u for u in self.requetes))  # produit exclu (contremarque)
         # Séances de l'atelier dans les 30 jours (la séance à J+45 est au-delà).
         self.assertEqual([c[1] for c in creneaux if c[0] == "qfap:1003"],
                          [f"{_jour(2)}T14:00", f"{_jour(9)}T14:00"])
@@ -469,16 +539,16 @@ class ChaineComplete(unittest.TestCase):
     def test_synchro_notion_complete_puis_idempotente(self):
         env = {"NOTION_TOKEN": "jeton-de-test", "GMAIL_USER": "moi@exemple.test", "GMAIL_APP_PASSWORD": "x"}
         sortie = self.lancer(env=env)
-        self.assertIn("Notion expositions : 9 créées", sortie)
+        self.assertIn("Notion expositions : 12 créées", sortie)
         expos = self.notion.actives(principal.DB_EXPOS)
         creneaux = self.notion.actives(principal.DB_CRENEAUX)
-        self.assertEqual(len(expos), 9)
+        self.assertEqual(len(expos), 12)
         # Notion reçoit le résumé par jour (14 jours) : ni le détail heure par heure, ni les jours lointains.
         ids_creneaux = {id_source(c) for c in creneaux}
         kandinsky = "secutix:billetterie.test-pompidou.fr:501"
         self.assertTrue({f"{kandinsky}@{_jour(n):%Y%m%d}" for n in (0, 2, 4)} <= ids_creneaux)
         self.assertNotIn(f"{kandinsky}@{_jour(20):%Y%m%d}", ids_creneaux)
-        self.assertFalse(any(re.search(r"(secutix|mad):.*T\d{4}$", i) for i in ids_creneaux), ids_creneaux)
+        self.assertFalse(any(re.search(r"(secutix|mad|seetickets):.*T\d{4}$", i) for i in ids_creneaux), ids_creneaux)
         self.assertIn(f"qfap:1007@{_jour(1):%Y%m%d}", ids_creneaux)  # MAD : résumé du jour
         # Créneaux reliés à leur exposition ; le créneau d'hier n'est pas envoyé.
         page_par_rid = {id_source(p): p["id"] for p in expos}
@@ -487,14 +557,14 @@ class ChaineComplete(unittest.TestCase):
             self.assertEqual(c["properties"]["Exposition"]["relation"], [{"id": page_par_rid[rid_expo]}])
         self.assertNotIn(f"{_jour(-1):%Y%m%d}", " ".join(id_source(c) for c in creneaux))
         etat = json.loads((self.racine / "data" / "etat.json").read_text(encoding="utf-8"))
-        self.assertEqual(len(etat["expos"]), 9)
+        self.assertEqual(len(etat["expos"]), 12)
         # Premier passage : pas de liste de « nouveautés » envoyée par e-mail.
         self.assertFalse(any("Nouvelles" in texte for _, texte, _ in self.emails))
 
         # Deuxième passage identique : aucune écriture.
         self.notion.appels.clear()
         sortie = self.lancer(env=env)
-        self.assertIn("0 créées, 0 mises à jour, 9 inchangées", sortie)
+        self.assertIn("0 créées, 0 mises à jour, 12 inchangées", sortie)
         self.assertEqual([a for a in self.notion.appels if not a[1].endswith("/query")], [])
 
     def test_champs_personnels_jamais_modifies_et_alertes(self):
@@ -555,7 +625,8 @@ class ChaineComplete(unittest.TestCase):
         # Toutes les sources en panne ou vides : l'export précédent est conservé.
         with mock.patch.object(principal.secutix, "collect", return_value=([], [], ["Centre Pompidou : HTTP 403"])), \
                 mock.patch.object(principal.mad, "collect", return_value=([], [], [])), \
-                mock.patch.object(principal.grandpalais, "collect", return_value=([], [], [])):
+                mock.patch.object(principal.grandpalais, "collect", return_value=([], [], [])), \
+                mock.patch.object(principal.seetickets, "collect", return_value=([], [], [])):
             sortie = self.lancer("--dry-run")
         self.assertIn("! Open data Paris : HTTP 503 sur opendata", sortie)
         self.assertEqual(self.lire_export(), avant)  # export précédent conservé
@@ -566,7 +637,7 @@ class ChaineComplete(unittest.TestCase):
         self.lancer(env=env)
         d = self.lire_export()
         self.assertEqual(d["erreurs"], ["Open data Paris : HTTP 503 sur opendata"])
-        self.assertEqual({i["lieu"] for i in d["items"]}, {"Centre Pompidou", "Musée des Arts décoratifs"})
+        self.assertEqual({i["lieu"] for i in d["items"]}, {"Centre Pompidou", "Musée des Arts décoratifs", "Musée d'Orsay"})
         self.assertIn("Sources en erreur aujourd'hui", self.emails[0][1])
 
     def test_sans_jeton_notion_la_synchro_s_arrete_proprement(self):
