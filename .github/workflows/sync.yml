@@ -69,6 +69,19 @@ jobs:
             -f name="Tests de bout en bout" -f head_sha="$SHA" -f status=completed -f conclusion="$conclusion" \
             -f "output[title]=Tests de la synchro quotidienne : $conclusion" \
             -f "output[summary]=Tests lancés par le workflow de synchro sur le commit de données."
-          git push origin --delete robot/synchro-donnees || true
-          if [ "$conclusion" != "success" ]; then echo "Tests en échec : données non publiées sur main."; exit 1; fi
-          git push origin "$SHA:refs/heads/main"
+          if [ "$conclusion" != "success" ]; then
+            git push origin --delete robot/synchro-donnees || true
+            echo "Tests en échec : données non publiées sur main."; exit 1
+          fi
+          # GitHub peut refuser l'envoi quelques secondes après la publication du contrôle, le temps de le
+          # prendre en compte (« Required status check … is expected », vu le 2026-12-06) : on réessaie.
+          for essai in 1 2 3 4 5; do
+            if git push origin "$SHA:refs/heads/main"; then
+              git push origin --delete robot/synchro-donnees || true
+              exit 0
+            fi
+            echo "Envoi sur main refusé (essai $essai/5), nouvel essai dans $((essai * 15)) s."
+            sleep $((essai * 15))
+          done
+          echo "Données non publiées sur main ; elles restent sur la branche robot/synchro-donnees ($SHA)."
+          exit 1
