@@ -18,6 +18,8 @@ Chaque matin, GitHub Actions (`.github/workflows/sync.yml`) lance `python -m exp
      par jour, et heure par heure sur les 30 prochains jours ;
    - Musée des Arts Décoratifs : places restantes exactes par horaire sur 30 jours ;
    - Grand Palais : places restantes par jour ;
+   puis ajoute les notes de la presse (`config/critiques.json`) : la note publique des critiques de Télérama
+   (jamais le texte des articles), mémorisée dans `data/critiques.json` ;
 3. met à jour les bases Notion (création, mise à jour si changement, archivage des créneaux passés
    et des expositions terminées depuis plus de 7 jours, sauf favoris) ;
 4. écrit `site/data/expos.json`, lu par l'application web (le workflow le commite, ce qui redéploie le site) ;
