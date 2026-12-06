@@ -32,5 +32,21 @@ class ConfigurationCloudflare(unittest.TestCase):
         self.assertIsInstance(self.config["previews"], dict)
 
 
+
+class ConfigurationBilletteries(unittest.TestCase):
+    """Chaque boutique See Tickets a les champs dont le lecteur a besoin, et vise un lieu de la liste blanche."""
+
+    def test_boutiques_see_tickets(self):
+        config = json.loads((RACINE / "config" / "billetteries.json").read_text(encoding="utf-8"))
+        lieux = [l.lower() for l in json.loads((RACINE / "config" / "lieux.json").read_text(encoding="utf-8"))["lieux"]]
+        noms = set()
+        for b in config["seetickets"]:
+            for champ in ("nom", "base", "site", "lieu", "actif"):
+                self.assertIn(champ, b, b.get("nom"))
+            self.assertTrue(b["base"].startswith("https://"), b["nom"])
+            self.assertTrue(any(l in b["lieu"].lower() for l in lieux), b["lieu"])
+            noms.add(b["nom"])
+        self.assertTrue({"Musée d'Orsay", "Musée de l'Orangerie", "Musée de l'Air et de l'Espace"} <= noms)
+
 if __name__ == "__main__":
     unittest.main()
