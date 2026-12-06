@@ -93,6 +93,16 @@ jours ou semaines). Une **section enfants** liste les ateliers et visites pour e
   `model.marquer_billetteries()` ajoute à ces fiches (hors créneaux lus) `billetterie: {url, raison}` dans l'export ;
   l'application affiche le badge « Créneaux sur la billetterie » et, dans la fiche, le bouton « Voir les créneaux sur
   la billetterie officielle ».
+- `critiques.py` (2026-12-06) : notes de la presse, config `config/critiques.json` (Télérama). Pages de la rubrique
+  `/expositions/`, `/expositions/page-2`… (liste des articles en JSON-LD `ItemList`) → critiques `…_cri-NNN.php` pas
+  encore vues (au plus `max_nouvelles` par jour, 10 s entre deux pages, Crawl-delay de robots.txt). Articles réservés
+  aux abonnés, mais leur JSON-LD public (`TheaterEvent` : `name`, `location`, `startDate`/`endDate`,
+  `workPerformed.aggregateRating` 1 à 5) porte la note pour les expos de Paris et sa région (hors Paris : pas de note).
+  **On ne lit que ces données, jamais le texte ; pas de compte abonné** (décision du 2026-12-06 avec l'utilisateur).
+  Mémoire `data/critiques.json` (commitée par le workflow) : une critique n'est lue qu'une fois. Rattachement : lieu
+  proche + titre proche (ou mêmes mots) + périodes qui se recouvrent → `Item.critiques` [{source, note, sur, url}],
+  exporté `critiques`. L'application affiche le badge « Télérama ★★★★☆ », la note dans la fiche avec le lien
+  « Lire la critique sur Télérama », et le tri « Mieux notées (presse) ». Pas envoyé à Notion.
 - `notion.py` : synchro vers Notion (API `Notion-Version: 2022-06-28`, ~3 req/s). Upsert par la colonne
   « ID source » ; n'écrit que ce qui change (empreintes dans `data/etat.json`, commité par le workflow).
   **Ne modifie jamais** les champs personnels « Favori », « À voir », « Note perso ».
@@ -201,6 +211,8 @@ jours ou semaines). Une **section enfants** liste les ateliers et visites pour e
 | Tickeasy (Rodin, Montmartre, Chasse et Nature, Égouts, musée de l'Armée) | 🔴 (2026-12-06, essai depuis GitHub) : la date et la séance ne s'affichent qu'**après mise au panier** (étape 2 du tunnel). Un robot ne doit pas remplir de panier (places bloquées) : bouton « Voir les créneaux ». |
 | SecuTix – Picasso, Institut du Monde Arabe, Musée de la Marine | ✅ (2026-12-06) lecteur SecuTix ; billets hors Paris de la Marine écartés (`exclure`). |
 | Revendeurs affiliés (Tiqets, Viator) | 🟡 piste pour les lieux bloqués : API affiliés gratuite avec disponibilités (Tiqets), inscription à faire par l'utilisateur. Détail : rapport Notion, section F. |
+| Télérama (notes) | ✅ (2026-12-06, essai depuis GitHub) : note publique (JSON-LD) des critiques d'expos de Paris ; robots.txt n'interdit que les robots d'IA (ClaudeBot…), Crawl-delay 10. |
+| L'Officiel des spectacles (offi.fr) | 🟡 (2026-12-06) robots.txt permissif, mais pages renvoyées **vides** à un robot (200, 0 octet) : non lu. |
 | OpenAgenda | ⏸️ API gratuite avec clé, non testée. |
 | Notes Google Places | ❌ compte de facturation requis (contraire au 0 €). |
 

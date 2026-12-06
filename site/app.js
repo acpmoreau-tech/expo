@@ -184,10 +184,19 @@ function trier(liste, now) {
     prochain: (it) => (prochaine(it, now) || { debut: "9999" }).debut,
     nouveau: (it) => it.debut || "0000",
     az: (it) => sansAccents(it.titre.replace(/^[«"“\s]+/, "")),
+    // Mieux notées : note moyenne de la presse décroissante (sur 5), puis fermeture la plus proche.
+    note: (it) => `${(9 - noteSur5(it)).toFixed(2)}|${it.fin || "9999"}`,
   }[etat.tri];
   const sens = etat.tri === "nouveau" ? -1 : 1;
   return liste.slice().sort((a, b) => (cle(a) < cle(b) ? -sens : cle(a) > cle(b) ? sens : 0));
 }
+
+// Note moyenne de la presse ramenée sur 5 (0 si aucune critique).
+function noteSur5(it) {
+  const c = it.critiques || [];
+  return c.length ? c.reduce((t, x) => t + (x.note * 5) / (x.sur || 5), 0) / c.length : 0;
+}
+function etoiles(note, sur = 5) { return "★".repeat(note) + "☆".repeat(Math.max(0, sur - note)); }
 
 /* ---------- Affichage ---------- */
 
@@ -201,6 +210,9 @@ function badges(it, now) {
   if (it.tempsReel) b.push(`<span class="badge bleu">Créneaux en temps réel</span>`);
   if (it.billetterie) b.push(`<span class="badge">Créneaux sur la billetterie</span>`);
   if (it.ageMin != null) b.push(`<span class="badge">Dès ${it.ageMin} ans</span>`);
+  for (const c of it.critiques || []) {
+    b.push(`<span class="badge critique" title="Note de ${esc(c.source)} : ${c.note} sur ${c.sur}">${esc(c.source)} ${etoiles(c.note, c.sur)}</span>`);
+  }
   return b.join("");
 }
 
@@ -365,6 +377,7 @@ function ouvrirFiche(id) {
         <button class="btn ${fav ? "on" : ""}" data-action="favori">♥ ${fav ? "Favori" : "Ajouter aux favoris"}</button>
         <button class="btn ${av ? "on" : ""}" data-action="avoir">🔖 ${av ? "À voir" : "Marquer « à voir »"}</button>
       </div>
+      ${critiques(it)}
       ${it.description ? `<p class="description">${esc(it.description).replace(/\n/g, "<br>")}</p>` : ""}
       ${encartBilletterie(it)}
       ${creneaux.length ? `${it.billetterie ? "" : "<h3>Créneaux</h3>"}<ul class="liste-creneaux">${creneaux.map(ligneJour).join("")}</ul>
@@ -377,6 +390,14 @@ function ouvrirFiche(id) {
   dlg.dataset.id = it.id;
   if (!dlg.open) dlg.showModal();
   dlg.scrollTop = 0;
+}
+
+// Notes de la presse : la note publique et un lien vers la critique (réservée aux abonnés).
+function critiques(it) {
+  if (!(it.critiques || []).length) return "";
+  return `<div class="critiques">${it.critiques.map((c) => `<p><span class="etoiles" aria-hidden="true">${etoiles(c.note, c.sur)}</span>
+    <strong>${esc(c.source)}</strong> : ${c.note}/${c.sur}
+    <a href="${esc(c.url)}" target="_blank" rel="noopener">Lire la critique sur ${esc(c.source)}</a></p>`).join("")}</div>`;
 }
 
 // Billetterie que l'application ne peut pas lire : explication et lien direct vers ses créneaux.

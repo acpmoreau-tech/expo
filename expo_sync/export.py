@@ -59,6 +59,7 @@ def _item(it: Item, limite: datetime) -> dict:
         "image": it.image,
         "tempsReel": it.creneaux_temps_reel,
         "billetterie": it.billetterie,
+        "critiques": it.critiques,
         "ouvertures": ouvertures,
     }
     # On retire les champs vides pour alléger le fichier.
