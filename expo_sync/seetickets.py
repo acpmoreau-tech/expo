@@ -29,6 +29,7 @@ from .secutix import _partager_billet_general
 
 JOURS_HORAIRES = 30
 HORIZON_JOURS = 60
+CATEGORIE_RE = re.compile(r"-(visite|atelier|spectacle|rencontre|conference|loisirs|expo)-css5-")
 COMPLET = 10  # code « complet » de codeEtatTimestampsIndispos ; les autres codes (annulé, reporté) sont ignorés
 
 JOURS_RE = re.compile(r"var listeTimeStamps = (\{.*?\});")
@@ -43,7 +44,7 @@ def _get(url: str, **kw) -> str:
     try:
         return brut.decode("utf-8")
     except UnicodeDecodeError:
-        return brut.decode("latin-1")
+        return brut.decode("cp1252", errors="replace")  # pages annoncées ISO-8859-1, en fait Windows-1252 (œ, –)
 
 
 def _liens(page: str, base: str, site: str, genre: str) -> list[str]:
@@ -115,6 +116,10 @@ def collect(boutiques: list[dict] | None, existants: list[Item] | None = None, p
                     continue
                 item_id = f"seetickets:{hote}:{evt}"
                 type_, enfants, age = classer(titre)
+                categorie = CATEGORIE_RE.search(slug)
+                general = bool(b.get("billet_general")) and fold(b["billet_general"]) in fold(titre)
+                if type_ == "Exposition" and categorie and categorie.group(1) != "expo" and not general:
+                    type_ = "Événement"  # visite guidée, spectacle, rencontre… classés d'après l'adresse du billet
                 item = Item(id=item_id, titre=titre, type=type_, lieu=b["lieu"], debut=min(jours), fin=max(jours),
                             reservation="Obligatoire", lien_resa=url, page=url, image=image,
                             creneaux_temps_reel=True, themes=["Autre"], enfants=enfants, age_min=age)
@@ -126,7 +131,7 @@ def collect(boutiques: list[dict] | None, existants: list[Item] | None = None, p
                     completer_lieu(item, existants)
                     items.append(item)
                     cible = item
-                if b.get("billet_general") and fold(b["billet_general"]) in fold(titre) and cible not in generaux:
+                if general and cible not in generaux:
                     generaux.append(cible)
                 for jour, complet in jours.items():
                     slots.append(Slot(id=f"{cible.id}@{jour:%Y%m%d}", item_id=cible.id,

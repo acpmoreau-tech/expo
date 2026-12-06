@@ -73,6 +73,15 @@ jours ou semaines). Une **section enfants** liste les ateliers et visites pour e
 - `grandpalais.py` (2026-12-05) : pour les fiches open data dont la page est sur grandpalais.fr, lien
   `/fr/ticketing/start?eventId=pNNN&offerTypeId=1` (redirection lue sans être suivie, cookie de session) →
   `/fr/billetterie/creneaux/pNNN/1`, réglages Drupal `days` (places par jour). Peut répondre 503 aux heures chargées.
+- `seetickets.py` (2026-12-06) : billetteries See Tickets « billetterie5 » d'Orsay et de l'Orangerie (config `seetickets`).
+  Accueil `/index-css5-{site}-pg1.html` → rubriques et sous-rubriques `…-pg1-rgNNN.html` → billets `…-pg51-eiNNN.html`
+  (variables JS `listeTimeStamps`, `codeEtatTimestampsIndispos` (10 = complet), `evenementId`, titre dans la
+  meta description avant « -> ») ; heures d'un jour : `/ext/billetterie5/index.php?site=…&p=11&px=11&idEvt=…&jour=…&mois=…&annee=…`
+  (JSON `liste` {horaire, dispo}). Pages en Windows-1252. Catégorie dans l'adresse (`-visite-`, `-spectacle-`…) →
+  « Événement ». Identité honnête (`http.USER_AGENT`), robots.txt `Allow: /`. **Refusé depuis les sessions cloud,
+  lisible depuis GitHub Actions** : essai réel du 2026-12-06 = 26 billets Orsay (dont 20 activités enfants/familles),
+  9 Orangerie. Même plateforme : Musée de l'Air et de l'Espace (`index-css5-velmuseeairespace-pg1.html`), Lafayette
+  Anticipations.
 - `model.py` : `rattacher()` relie un produit de billetterie à une fiche open data (même `productId` dans le
   lien de réservation, sinon lieu proche + titre proche ; une « visite de l'expo X » n'est pas l'expo X),
   `completer_lieu()` reprend adresse et coordonnées de l'open data, `classer()` devine type, public enfants et âge.

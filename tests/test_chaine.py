@@ -352,15 +352,18 @@ class ChaineComplete(unittest.TestCase):
         if url == f"{ORSAY}/activites-css5-museeorsay-pg1-rg30.html":  # rubrique qui ne contient que des sous-rubriques
             return f'<a href="{enfants}">Ateliers enfants</a><a href="{accueil}">Accueil</a>'.encode()
         if url == rubrique:
-            return (f'<a href="{produit("entree-horodatee-visite", 100)}">Entrée</a>'
-                    f'<a href="{produit("contremarque-paris-museum-pass-visite", 200)}">Contremarque</a>').encode()
+            return (f'<a href="{produit("entree-horodatee-au-musee-visite", 100)}">Entrée</a>'
+                    f'<a href="{produit("contremarque-paris-museum-pass-visite", 200)}">Contremarque</a>'
+                    f'<a href="{produit("les-chefs-d-oeuvre-visite", 400)}">Visite</a>').encode()
         if url == enfants:
             return f'<a href="{produit("atelier-peindre-en-plein-air-7-11-ans-atelier", 300)}">Atelier</a>'.encode()
-        if url == produit("entree-horodatee-visite", 100):
+        if url == produit("entree-horodatee-au-musee-visite", 100):
             return page_seetickets("Entr&eacute;e horodat&eacute;e au mus&eacute;e d&#039;Orsay", 100,
                                    {_jour(1): "complet", _jour(2): "", _jour(40): ""}).encode("latin-1")
         if url == produit("atelier-peindre-en-plein-air-7-11-ans-atelier", 300):
             return page_seetickets("Peindre en plein air (7-11 ans)", 300, {_jour(3): ""}).encode("latin-1")
+        if url == produit("les-chefs-d-oeuvre-visite", 400):  # page en Windows-1252 (œ, tiret long)
+            return page_seetickets("Les chefs-d’œuvre – le musée", 400, {_jour(40): ""}).encode("cp1252")
         if url == f"{ORSAY}/ext/billetterie5/index.php":
             jour = date(int(params["annee"]), int(params["mois"]), int(params["jour"]))
             self.assertEqual((params["site"], params["px"]), ("museeorsay", 11))
@@ -411,9 +414,10 @@ class ChaineComplete(unittest.TestCase):
         # Le produit 502 et l'exposition « Look » du MAD sont rattachés aux fiches open data existantes.
         entree_orsay = "seetickets:billetterie.test-orsay.fr:100"
         atelier_orsay = "seetickets:billetterie.test-orsay.fr:300"
+        visite_orsay = "seetickets:billetterie.test-orsay.fr:400"
         self.assertEqual(set(par_id), {"qfap:1001", "qfap:1002", "qfap:1003", "qfap:1006", "qfap:1007",
                                        "qfap:1008", "qfap:1009", "qfap:1010", kandinsky, visite_mad,
-                                       entree_orsay, atelier_orsay})
+                                       entree_orsay, atelier_orsay, visite_orsay})
 
         expo = par_id["qfap:1001"]
         self.assertEqual(expo["titre"], "Les Nymphéas revisités")  # HTML retiré
@@ -476,7 +480,7 @@ class ChaineComplete(unittest.TestCase):
             (_jour(5).isoformat(), "Peu de places", 40)])
         # See Tickets (Orsay) : jours complets, heures des 30 prochains jours, résumé au-delà ;
         # billet général recopié sur l'exposition du lieu ; ateliers enfants trouvés dans une sous-rubrique.
-        self.assertEqual(par_id[entree_orsay]["titre"], "Entrée horodatée au musée d'Orsay")
+        self.assertEqual((par_id[entree_orsay]["titre"], par_id[entree_orsay]["type"]), ("Entrée horodatée au musée d'Orsay", "Exposition"))
         self.assertEqual(par_id[entree_orsay]["image"], "https://statics.test/100.png")
         for cible in (entree_orsay, "qfap:1010"):
             self.assertEqual([c[1:3] for c in creneaux if c[0] == cible], [
@@ -488,6 +492,9 @@ class ChaineComplete(unittest.TestCase):
         self.assertEqual((atelier_o["titre"], atelier_o["enfants"], atelier_o["ageMin"]), ("Peindre en plein air (7-11 ans)", True, 7))
         self.assertEqual([c[1:3] for c in creneaux if c[0] == atelier_orsay], [(f"{_jour(3)}T14:30", "Disponible")])
         self.assertFalse(any("ei200" in u for u in self.requetes))  # produit exclu (contremarque)
+        # Visite guidée (catégorie « visite » de l'adresse) : un événement, pas une exposition ; accents conservés.
+        self.assertEqual((par_id[visite_orsay]["titre"], par_id[visite_orsay]["type"]),
+                         ("Les chefs-d’œuvre – le musée", "Événement"))
         # Séances de l'atelier dans les 30 jours (la séance à J+45 est au-delà).
         self.assertEqual([c[1] for c in creneaux if c[0] == "qfap:1003"],
                          [f"{_jour(2)}T14:00", f"{_jour(9)}T14:00"])
@@ -539,10 +546,10 @@ class ChaineComplete(unittest.TestCase):
     def test_synchro_notion_complete_puis_idempotente(self):
         env = {"NOTION_TOKEN": "jeton-de-test", "GMAIL_USER": "moi@exemple.test", "GMAIL_APP_PASSWORD": "x"}
         sortie = self.lancer(env=env)
-        self.assertIn("Notion expositions : 12 créées", sortie)
+        self.assertIn("Notion expositions : 13 créées", sortie)
         expos = self.notion.actives(principal.DB_EXPOS)
         creneaux = self.notion.actives(principal.DB_CRENEAUX)
-        self.assertEqual(len(expos), 12)
+        self.assertEqual(len(expos), 13)
         # Notion reçoit le résumé par jour (14 jours) : ni le détail heure par heure, ni les jours lointains.
         ids_creneaux = {id_source(c) for c in creneaux}
         kandinsky = "secutix:billetterie.test-pompidou.fr:501"
@@ -557,14 +564,14 @@ class ChaineComplete(unittest.TestCase):
             self.assertEqual(c["properties"]["Exposition"]["relation"], [{"id": page_par_rid[rid_expo]}])
         self.assertNotIn(f"{_jour(-1):%Y%m%d}", " ".join(id_source(c) for c in creneaux))
         etat = json.loads((self.racine / "data" / "etat.json").read_text(encoding="utf-8"))
-        self.assertEqual(len(etat["expos"]), 12)
+        self.assertEqual(len(etat["expos"]), 13)
         # Premier passage : pas de liste de « nouveautés » envoyée par e-mail.
         self.assertFalse(any("Nouvelles" in texte for _, texte, _ in self.emails))
 
         # Deuxième passage identique : aucune écriture.
         self.notion.appels.clear()
         sortie = self.lancer(env=env)
-        self.assertIn("0 créées, 0 mises à jour, 12 inchangées", sortie)
+        self.assertIn("0 créées, 0 mises à jour, 13 inchangées", sortie)
         self.assertEqual([a for a in self.notion.appels if not a[1].endswith("/query")], [])
 
     def test_champs_personnels_jamais_modifies_et_alertes(self):
