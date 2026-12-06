@@ -115,8 +115,10 @@ jours ou semaines). Une **section enfants** liste les ateliers et visites pour e
   quand l'utilisateur le demande.
 - `.github/workflows/sync.yml` : tous les jours à 05:17 UTC + lancement manuel. Le commit de données passe par
   la branche `robot/synchro-donnees`, les deux suites y sont lancées, le résultat est publié comme contrôle
-  « Tests de bout en bout » sur ce commit, puis il est envoyé sur `main` seulement s'il est vert (première
-  exécution avec ce fonctionnement : 2026-12-03, à vérifier). Secrets GitHub :
+  « Tests de bout en bout » sur ce commit, puis il est envoyé sur `main` seulement s'il est vert. Le 2026-12-06, GitHub a refusé cet envoi
+  (contrôle publié 4 s plus tôt pas encore pris en compte) : l'envoi est désormais réessayé 5 fois (attentes de 15 à
+  75 s) et la branche de passage n'est supprimée qu'après publication. En cas d'échec, les données restent sur
+  `robot/synchro-donnees` et peuvent être envoyées sur `main` à la main (leur contrôle est vert). Secrets GitHub :
   `NOTION_TOKEN`, `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `ALERT_TO` (facultatif). Premier passage réussi le
   2026-12-02 : 152 fiches (132 expositions, 20 activités enfants), 90 créneaux (2 temps réel Pompidou).
 - La branche par défaut du dépôt est `main` (renommée le 2026-12-02 depuis `claude/sharp-cori-s458z4`) ;
