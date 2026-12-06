@@ -1,0 +1,77 @@
+name: Sonde billetteries (essai ponctuel)
+on:
+  push:
+    branches: ["claude/sonde-billetteries-lecteur-*"]
+permissions:
+  contents: write
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Picasso, IMA, Marine (lecteur SecuTix)
+        run: |
+          python3 - <<'PY'
+          import collections
+          from expo_sync import secutix
+          boutiques = [
+            {"nom": "Musée Picasso", "base": "https://billetterie.museepicassoparis.fr", "catalogue": "/list/otherProducts?lang=fr", "lieu": "Musée Picasso", "actif": True},
+            {"nom": "Institut du Monde Arabe", "base": "https://billetterie.imarabe.org", "catalogue": "/list/otherProducts?lang=fr", "lieu": "Institut du Monde Arabe", "actif": True},
+            {"nom": "Musée de la Marine", "base": "https://billetterie.musee-marine.fr", "catalogue": "/list/otherProducts?lang=fr", "lieu": "Musée de la Marine", "actif": True},
+          ]
+          for b in boutiques:
+              items, slots, erreurs = secutix.collect([b], [])
+              par = collections.defaultdict(list)
+              for s in slots: par[s.item_id].append(s)
+              print("=====", b["nom"], len(items), "billets", erreurs)
+              for it in items:
+                  h = [s for s in par[it.id] if hasattr(s.debut, "hour")]
+                  print(f"{it.type[:16]:16} | enfants={it.enfants!s:5} age={it.age_min} | {it.titre[:60]:60} | jours={len(par[it.id])-len(h)} heures={len(h)}")
+          PY
+      - name: Tickeasy (pages produits et scripts)
+        run: |
+          python3 - <<'PY'
+          import re, time, html, urllib.request, urllib.parse, http.cookiejar, pathlib
+          UA = "ExposParis/1.0 (application privee familiale, une lecture par jour)"
+          out = pathlib.Path("sonde/tickeasy"); out.mkdir(parents=True, exist_ok=True)
+          DEPARTS = {
+            "rodin": ["https://musee-rodin.tickeasy.com/fr-FR/produits?famille=1901852171780400068",
+                      "https://musee-rodin.tickeasy.com/fr-FR/famille?famillesParentes=2532455069880400041"],
+            "chasse": ["https://chassenature.tickeasy.com/fr-FR/produits?famille=2108537305140400285"],
+          }
+          for nom, departs in DEPARTS.items():
+              op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+              def get(u):
+                  time.sleep(1)
+                  r = op.open(urllib.request.Request(u, headers={"User-Agent": UA, "Accept-Language": "fr-FR,fr"}), timeout=30)
+                  return r.geturl(), r.read(900000).decode(r.headers.get_content_charset() or "utf-8", "replace")
+              n, scripts = 0, set()
+              for d in departs:
+                  try:
+                      fin, page = get(d)
+                  except Exception as e:
+                      print(nom, "ERREUR", d, e); continue
+                  n += 1; (out / f"{nom}-{n:02d}.html").write_text(f"<!-- {d} -> {fin} -->\n" + page); print(nom, n, d, len(page))
+                  produits = sorted({urllib.parse.urljoin(fin, html.unescape(l)) for l in re.findall(r'href="([^"#]*produit[^"#]*)"', page, re.I)})
+                  print(nom, "liens produit", produits[:10])
+                  for p in produits[:2]:
+                      try:
+                          fin2, page2 = get(p)
+                      except Exception as e:
+                          print(nom, "ERREUR", p, e); continue
+                      n += 1; (out / f"{nom}-{n:02d}.html").write_text(f"<!-- {p} -> {fin2} -->\n" + page2); print(nom, n, p, len(page2))
+                      scripts |= {urllib.parse.urljoin(fin2, html.unescape(s)) for s in re.findall(r'<script[^>]+src="([^"]+)"', page2)}
+              for i, s in enumerate(sorted(x for x in scripts if urllib.parse.urlsplit(x).netloc.endswith("tickeasy.com")), 1):
+                  try:
+                      _, js = get(s); (out / f"{nom}-s{i:02d}.js").write_text(f"// {s}\n" + js); print(nom, "script", s, len(js))
+                  except Exception as e:
+                      print(nom, "ERREUR", s, e)
+          PY
+      - name: Enregistrer
+        run: |
+          git config user.name "sonde[bot]"; git config user.email "sonde@users.noreply.github.com"
+          git add sonde && git commit -m "Pages Tickeasy" && git push
