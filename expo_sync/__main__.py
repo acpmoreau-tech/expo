@@ -20,7 +20,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from . import alerts, export, grandpalais, mad, opendata, secutix
-from .model import PARIS
+from .model import PARIS, marquer_billetteries
 
 ROOT = Path(__file__).resolve().parent.parent
 ETAT = ROOT / "data" / "etat.json"
@@ -49,6 +49,7 @@ def collect():
                            (grandpalais, billetteries.get("grandpalais"))):
         s_items, s_slots, s_err = source.collect(config, items)
         items, slots, erreurs = items + s_items, slots + s_slots, erreurs + s_err
+    marquer_billetteries(items, billetteries.get("sans_lecture", []))
     return items, slots, erreurs
 
 

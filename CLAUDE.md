@@ -73,6 +73,11 @@ jours ou semaines). Une **section enfants** liste les ateliers et visites pour e
   lien de réservation, sinon lieu proche + titre proche ; une « visite de l'expo X » n'est pas l'expo X),
   `completer_lieu()` reprend adresse et coordonnées de l'open data, `classer()` devine type, public enfants et âge.
   `Slot.places` (places restantes) et `Slot.notion` (False pour le détail heure par heure).
+- Billetteries illisibles (2026-12-06) : section `sans_lecture` de `config/billetteries.json` (morceau du nom de lieu,
+  raison `protegee` = anti-robots à ne pas contourner, ou `non_lue` = format pas pris en charge, `url` facultative).
+  `model.marquer_billetteries()` ajoute à ces fiches (hors créneaux lus) `billetterie: {url, raison}` dans l'export ;
+  l'application affiche le badge « Créneaux sur la billetterie » et, dans la fiche, le bouton « Voir les créneaux sur
+  la billetterie officielle ».
 - `notion.py` : synchro vers Notion (API `Notion-Version: 2022-06-28`, ~3 req/s). Upsert par la colonne
   « ID source » ; n'écrit que ce qui change (empreintes dans `data/etat.json`, commité par le workflow).
   **Ne modifie jamais** les champs personnels « Favori », « À voir », « Note perso ».
@@ -174,7 +179,8 @@ jours ou semaines). Une **section enfants** liste les ateliers et visites pour e
 | SecuTix – Bourse de Commerce, Muséum (Jardin des Plantes), Musée de l'Homme | ✅ (2026-12-05) même lecteur. |
 | Musée des Arts Décoratifs | ✅ (2026-12-05) services web JSON publics, places exactes (pas besoin de Playwright). |
 | Grand Palais | ✅ (2026-12-05) places par jour ; horaires non trouvés ; 503 intermittents. |
-| Louvre (`ticket.louvre.fr`), Orsay/Orangerie, Fondation Louis Vuitton | 🔴 Cloudflare / 403 depuis le cloud : ne pas contourner, afficher le lien « Réserver ». |
+| Louvre (`ticket.louvre.fr`), Fondation Louis Vuitton | 🔴 403 aussi depuis GitHub Actions (essai honnête du 2026-12-06 : défi Cloudflare pour le Louvre, Akamai « Access Denied » pour la FLV) : ne pas contourner, bouton « Voir les créneaux ». |
+| Orsay, Orangerie (`billetterie.musee-orsay.fr`, `billetterie.musee-orangerie.fr`) | 🟡 bloqués depuis la session cloud mais **lisibles depuis GitHub Actions** (2026-12-06) ; robots.txt `Allow: /` pour `*` (interdits seulement aux robots d'entraînement d'IA). Plateforme « billetterie5 » (`/ext/billetterie5/index.php?site=museeorsay&p=…`, SeeTickets). Lecteur à écrire. |
 | Atelier des Lumières (`tickets.atelier-lumieres.com`), Billetweb | 🔴 captcha : ne pas contourner. |
 | Vivaticket / Tickeasy (Cité des sciences, Égouts, Montmartre, Palais de Tokyo, Guimet), Digitick (Lafayette Anticipations), Quai Branly (application JS) | 🟡 non lus (2026-12-05) : point d'accès des créneaux non trouvé. |
 | Revendeurs affiliés (Tiqets, Viator) | 🟡 piste pour les lieux bloqués : API affiliés gratuite avec disponibilités (Tiqets), inscription à faire par l'utilisateur. Détail : rapport Notion, section F. |

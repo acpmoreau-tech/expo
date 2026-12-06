@@ -7,6 +7,7 @@
      "lienResa": "https://exemple.test/reserver-monet", "page": "https://exemple.test/monet",
      "arrondissement": "75001", "adresse": "Jardin des Tuileries, 75001, Paris", "lat": 48.8638, "lon": 2.3226,
      "description": "Les grands panneaux des Nymphéas.",
+     "billetterie": {"url": "https://exemple.test/billetterie-orangerie", "raison": "protegee"},
      "ouvertures": [["2026-12-10T09:00", "2026-12-10T18:00"], ["2026-12-11T09:00", "2026-12-11T18:00"]]},
     {"id": "t:photo", "titre": "Photographies du Nord", "type": "Exposition", "lieu": "Maison européenne de la photographie",
      "debut": "2026-11-01", "fin": "2027-03-01", "themes": ["Photo"], "prix": "Gratuit",

@@ -1,5 +1,5 @@
 {
-  "_commentaire": "Billetteries lues chaque matin pour les créneaux réels. SecuTix : chaque boutique est parcourue via sa page catalogue ; seuls les produits à créneaux (timeslotpass) sont retenus, avec le détail heure par heure des 7 prochains jours. 'mad' : Musée des Arts Décoratifs (places exactes par horaire). 'grandpalais' : places restantes par jour, pour les fiches open data dont la page est sur grandpalais.fr. 'billet_general' : billet unique du lieu dont les créneaux valent pour toutes ses expositions sans billet propre. 'actif: false' désactive une source sans la supprimer.",
+  "_commentaire": "Billetteries lues chaque matin pour les créneaux réels. SecuTix : chaque boutique est parcourue via sa page catalogue ; seuls les produits à créneaux (timeslotpass) sont retenus, avec le détail heure par heure des 30 prochains jours. 'mad' : Musée des Arts Décoratifs (places exactes par horaire). 'grandpalais' : places restantes par jour, pour les fiches open data dont la page est sur grandpalais.fr. 'billet_general' : billet unique du lieu dont les créneaux valent pour toutes ses expositions sans billet propre. 'actif: false' désactive une source sans la supprimer. 'sans_lecture' : lieux dont la billetterie ne peut pas être lue ('lieu' = morceau du nom du lieu ; raison 'protegee' = protection anti-robots, à ne pas contourner ; 'non_lue' = format pas encore pris en charge) ; l'application affiche un bouton « Voir les créneaux » vers 'url', ou à défaut vers le lien de réservation de la fiche.",
   "secutix": [
     {
       "nom": "Centre Pompidou",
@@ -51,5 +51,81 @@
     "nom": "Grand Palais",
     "base": "https://www.grandpalais.fr",
     "actif": true
-  }
+  },
+  "sans_lecture": [
+    {
+      "nom": "Musée du Louvre",
+      "lieu": "louvre",
+      "raison": "protegee",
+      "url": "https://ticket.louvre.fr/"
+    },
+    {
+      "nom": "Fondation Louis Vuitton",
+      "lieu": "louis vuitton",
+      "raison": "protegee",
+      "url": "https://www.fondationlouisvuitton.fr/fr/billetterie"
+    },
+    {
+      "nom": "Atelier des Lumières",
+      "lieu": "atelier des lumieres",
+      "raison": "protegee"
+    },
+    {
+      "nom": "Fondation Cartier (Billetweb)",
+      "lieu": "fondation cartier",
+      "raison": "protegee"
+    },
+    {
+      "nom": "Musée d'Orsay",
+      "lieu": "orsay",
+      "raison": "non_lue",
+      "url": "https://billetterie.musee-orsay.fr/"
+    },
+    {
+      "nom": "Musée de l'Orangerie",
+      "lieu": "orangerie",
+      "raison": "non_lue",
+      "url": "https://billetterie.musee-orangerie.fr/"
+    },
+    {
+      "nom": "Musée du quai Branly",
+      "lieu": "quai branly",
+      "raison": "non_lue",
+      "url": "https://billetterie.quaibranly.fr/b2c"
+    },
+    {
+      "nom": "Cité des sciences",
+      "lieu": "cite des sciences",
+      "raison": "non_lue",
+      "url": "https://billetterie.cite-sciences.fr/"
+    },
+    {
+      "nom": "Musée des égouts",
+      "lieu": "egouts",
+      "raison": "non_lue",
+      "url": "https://billetterie-egouts.paris.fr/"
+    },
+    {
+      "nom": "Musée de Montmartre",
+      "lieu": "musee de montmartre",
+      "raison": "non_lue",
+      "url": "https://museedemontmartre.tickeasy.com/"
+    },
+    {
+      "nom": "Lafayette Anticipations",
+      "lieu": "lafayette anticipations",
+      "raison": "non_lue",
+      "url": "https://billetterie.lafayetteanticipations.com/"
+    },
+    {
+      "nom": "Palais de Tokyo",
+      "lieu": "palais de tokyo",
+      "raison": "non_lue"
+    },
+    {
+      "nom": "Musée Guimet",
+      "lieu": "guimet",
+      "raison": "non_lue"
+    }
+  ]
 }
