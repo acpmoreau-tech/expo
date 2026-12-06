@@ -1,30 +1,51 @@
 name: Sonde billetteries (essai ponctuel)
-# Essai unique, sur cette branche seulement : une lecture normale de chaque billetterie protégée,
-# avec une identité honnête (aucun déguisement en navigateur, aucun contournement).
+# Essai sur cette branche seulement : lecture normale de pages publiques des billetteries d'Orsay et de
+# l'Orangerie (robots.txt : Allow: /), identité honnête, 1 s entre deux pages. Les pages sont enregistrées
+# dans sonde/ sur cette branche pour être étudiées.
 on:
   push:
     branches: ["claude/sonde-billetteries-*"]
 permissions:
-  contents: read
+  contents: write
 jobs:
   sonde:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
-      - name: Orsay et Orangerie
+      - uses: actions/checkout@v4
+      - name: Pages des billetteries
         run: |
-          UA="ExposParis/1.0 (application privee familiale, une lecture par jour)"
-          for b in billetterie.musee-orsay.fr billetterie.musee-orangerie.fr; do
-            echo "===== $b robots.txt"; curl -s -m 20 -A "$UA" "https://$b/robots.txt" | head -60
-            p=$(curl -s -m 20 -A "$UA" -o /dev/null -w "%{redirect_url}" "https://$b/")
-            echo "===== $b accueil ($p)"
-            curl -s -m 20 -A "$UA" -c /tmp/c -b /tmp/c "$p" > /tmp/a.html; wc -c < /tmp/a.html
-            grep -o -i '<title>[^<]*' /tmp/a.html | head -1
-            grep -o 'href="[^"]*"' /tmp/a.html | sort -u | grep -v -i 'css\|\.js\|\.png\|\.jpg\|\.ico\|javascript' | head -60
-          done
-      - name: Autres billetteries
+          python3 - <<'PY'
+          import re, time, urllib.request, http.cookiejar, pathlib, html
+          UA = "ExposParis/1.0 (application privee familiale, une lecture par jour)"
+          out = pathlib.Path("sonde"); out.mkdir(exist_ok=True)
+          for site, base in (("museeorsay", "https://billetterie.musee-orsay.fr"),
+                             ("museeorangerie", "https://billetterie.musee-orangerie.fr")):
+              jar = http.cookiejar.CookieJar()
+              op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
+              def get(u):
+                  time.sleep(1)
+                  r = op.open(urllib.request.Request(u, headers={"User-Agent": UA, "Accept-Language": "fr-FR,fr"}), timeout=30)
+                  return r.geturl(), r.read().decode("utf-8", "replace")
+              vus, file, n = set(), [f"{base}/index-css5-{site}-pg1.html"], 0
+              while file and n < 25:
+                  u = file.pop(0)
+                  if u in vus: continue
+                  vus.add(u)
+                  try:
+                      fin, page = get(u)
+                  except Exception as e:
+                      print("ERREUR", u, e); continue
+                  n += 1
+                  (out / f"{site}-{n:02d}.html").write_text(f"<!-- {u} -> {fin} -->\n" + page)
+                  print(n, u, len(page))
+                  for l in re.findall(r'(?:href|action|src)="([^"]+)"', page):
+                      l = html.unescape(l.strip())
+                      if l.startswith("/"): l = base + l
+                      if l.startswith(base) and not re.search(r"\.(css|js|png|jpe?g|gif|svg|ico|pdf|woff2?)(\?|$)", l, re.I) and l not in vus:
+                          file.append(l)
+          PY
+      - name: Enregistrer
         run: |
-          UA="ExposParis/1.0 (application privee familiale, une lecture par jour)"
-          for u in https://tickets.atelier-lumieres.com/ https://planeteocean.atelier-lumieres.com/ https://www.billetweb.fr/ https://billetterie.palaisdetokyo.com/ https://billetterie.guimet.fr/ ; do
-            echo "$u -> $(curl -s -m 15 -A "$UA" -o /dev/null -D /tmp/e -w '%{http_code} %{redirect_url}' "$u") $(grep -i -m1 '^server:' /tmp/e | tr -d '\r') $(grep -i -m1 '^cf-mitigated' /tmp/e | tr -d '\r')" || true
-          done
+          git config user.name "sonde[bot]"; git config user.email "sonde@users.noreply.github.com"
+          git add sonde && git commit -m "Pages des billetteries Orsay / Orangerie" && git push
