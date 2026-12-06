@@ -1,0 +1,12 @@
+{
+ "page": "https://billetterie.musee-orangerie.fr/a-la-poursuite-du-temps-avec-monet-visite-css5-museeorangerie-pg51-ei1128169.html",
+ "evenementId": "1128169",
+ "jours": {
+  "2027-01-16": 1800054000
+ },
+ "complets": {
+  "2026-12-19": 10,
+  "2027-01-02": 10
+ },
+ "ajax_2027-01-16": "{\"erreur\":[],\"message\":[],\"checkIndispoAll\":false,\"liste\":[{\"lien\":\"https:\\/\\/billetterie.musee-orangerie.fr\\/a-la-poursuite-du-temps-avec-monet-visite-musee-de-l-orangerie-paris-16-janvier-2027-css5-museeorangerie-pg101-ri11895767.html\",\"horaire\":\"10:00\",\"dispo\":true}],\"isCompChoixDateTarifActif\":\"0\",\"debut\":\"Samedi 16 Janvier 2027\",\"ids\":[\"11895767\"]}"
+}

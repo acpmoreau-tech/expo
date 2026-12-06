@@ -1,0 +1,18 @@
+{
+ "page": "https://billetterie.musee-orangerie.fr/la-fabrique-des-nympheas-6-12-ans-atelier-css5-museeorangerie-pg51-ei1074115.html",
+ "evenementId": "1074115",
+ "jours": {
+  "2027-01-09": 1799449200,
+  "2027-01-30": 1801263600
+ },
+ "complets": {
+  "2026-12-12": 10,
+  "2026-12-19": 10,
+  "2026-12-26": 10,
+  "2027-01-02": 10,
+  "2027-01-16": 10,
+  "2027-01-23": 10
+ },
+ "ajax_2027-01-09": "{\"erreur\":[],\"message\":[],\"checkIndispoAll\":false,\"liste\":[{\"lien\":\"https:\\/\\/billetterie.musee-orangerie.fr\\/la-fabrique-des-nympheas-6-12-ans-atelier-musee-de-l-orangerie-paris-09-janvier-2027-css5-museeorangerie-pg101-ri11894493.html\",\"horaire\":\"14:30\",\"dispo\":true}],\"isCompChoixDateTarifActif\":\"0\",\"debut\":\"Samedi 9 Janvier 2027\",\"ids\":[\"11894493\"]}",
+ "ajax_2027-01-30": "{\"erreur\":[],\"message\":[],\"checkIndispoAll\":false,\"liste\":[{\"lien\":\"https:\\/\\/billetterie.musee-orangerie.fr\\/la-fabrique-des-nympheas-6-12-ans-atelier-musee-de-l-orangerie-paris-30-janvier-2027-css5-museeorangerie-pg101-ri11894499.html\",\"horaire\":\"14:30\",\"dispo\":true}],\"isCompChoixDateTarifActif\":\"0\",\"debut\":\"Samedi 30 Janvier 2027\",\"ids\":[\"11894499\"]}"
+}
