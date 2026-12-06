@@ -80,7 +80,7 @@ jours ou semaines). Une **section enfants** liste les ateliers et visites pour e
   (JSON `liste` {horaire, dispo}). Pages en Windows-1252. Catégorie dans l'adresse (`-visite-`, `-spectacle-`…) →
   « Événement ». Identité honnête (`http.USER_AGENT`), robots.txt `Allow: /`. **Refusé depuis les sessions cloud,
   lisible depuis GitHub Actions** : essai réel du 2026-12-06 = 26 billets Orsay (dont 20 activités enfants/familles),
-  9 Orangerie. Même plateforme : Musée de l'Air et de l'Espace (`index-css5-velmuseeairespace-pg1.html`), Lafayette
+  9 Orangerie. Musée de l'Air et de l'Espace ajouté le 2026-12-06 (site `velmuseeairespace`, 7 billets dont visites et ateliers famille). Même plateforme : Lafayette
   Anticipations.
 - `model.py` : `rattacher()` relie un produit de billetterie à une fiche open data (même `productId` dans le
   lien de réservation, sinon lieu proche + titre proche ; une « visite de l'expo X » n'est pas l'expo X),
