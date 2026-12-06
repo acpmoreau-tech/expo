@@ -1,0 +1,97 @@
+name: Sonde (essai ponctuel)
+on:
+  push:
+    branches: ["claude/sonde-billetteries-lecteur-*"]
+permissions:
+  contents: write
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Télérama et Offi
+        run: |
+          python3 - <<'PY'
+          import re, time, html, json, urllib.request, urllib.parse, urllib.robotparser, pathlib, concurrent.futures as cf
+          UA = "ExposParis/1.0 (application privee familiale, une lecture par jour)"
+          out = pathlib.Path("sonde/notes"); out.mkdir(parents=True, exist_ok=True)
+          def get(u, pause):
+              time.sleep(pause)
+              r = urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": UA, "Accept-Language": "fr-FR,fr"}), timeout=30)
+              return r.geturl(), r.status, r.read(3000000).decode(r.headers.get_content_charset() or "utf-8", "replace")
+          def ld(p):
+              res = []
+              for b in re.findall(r'<script type="application/ld\+json"[^>]*>(.*?)</script>', p, re.S):
+                  try: res.append(json.loads(b))
+                  except Exception: pass
+              return res
+          def offi():
+              lignes = []
+              base = "https://www.offi.fr"
+              try:
+                  _, st, rob = get(base + "/robots.txt", 0); (out / "offi-robots.txt").write_text(rob); lignes.append(f"OFFI ROBOTS {st}\n{rob[:2500]}")
+              except Exception as e:
+                  lignes.append(f"OFFI ROBOTS ERREUR {e}"); rob = ""
+              rp = urllib.robotparser.RobotFileParser(); rp.parse(rob.splitlines())
+              fiches = set()
+              for i, d in enumerate([base + "/expositions-musees", base + "/expositions-musees/programme.html", base + "/expositions"], 1):
+                  if not rp.can_fetch(UA, d): lignes.append(f"OFFI INTERDIT {d}"); continue
+                  try:
+                      fin, st, p = get(d, 5)
+                  except Exception as e:
+                      lignes.append(f"OFFI ERREUR {d} {e}"); continue
+                  (out / f"offi-depart-{i}.html").write_text(f"<!-- {fin} -->\n" + p)
+                  liens = {urllib.parse.urljoin(fin, html.unescape(l)) for l in re.findall(r'href="([^"#]+)"', p)}
+                  f = sorted(l for l in liens if "offi.fr" in l and re.search(r"/expositions-musees/[^/]+/[^/]+-\d+\.html", l))
+                  lignes.append(f"OFFI DEPART {d} -> {fin} {st} {len(p)} fiches={len(f)} {f[:5]}")
+                  fiches |= set(f)
+              for j, a in enumerate(sorted(fiches)[:6], 1):
+                  if not rp.can_fetch(UA, a): lignes.append(f"OFFI INTERDIT {a}"); continue
+                  try:
+                      fin, st, p = get(a, 5)
+                  except Exception as e:
+                      lignes.append(f"OFFI ERREUR {a} {e}"); continue
+                  (out / f"offi-fiche-{j}.html").write_text(f"<!-- {fin} -->\n" + p)
+                  marques = sorted(set(m.lower() for m in re.findall(r"(ratingValue[^,}]{0,15}|reviewCount[^,}]{0,10}|coup de c(?:oe|œ)ur|avis des? (?:internautes|lecteurs)|note[^<]{0,30}/\s*(?:5|10)|étoiles?)", p, re.I)))
+                  lignes.append(f"OFFI FICHE {a} {st} {len(p)} {marques[:10]}")
+                  for x in ld(p): lignes.append("   LD " + json.dumps(x, ensure_ascii=False)[:700])
+              return lignes
+          ex = cf.ThreadPoolExecutor(1); fut = ex.submit(offi)
+          base = "https://www.telerama.fr"
+          rp = urllib.robotparser.RobotFileParser(); rp.parse(get(base + "/robots.txt", 0)[2].splitlines())
+          _, st, rss = get(base + "/rss/expositions.xml", 10); (out / "telerama-rss.xml").write_text(rss)
+          items = re.findall(r"<link>(?:<!\[CDATA\[)?([^<\]]+)", rss)
+          print("RSS", st, len(rss), "liens", len(items), "dont critiques", sum("_cri-" in i for i in items))
+          crit = {i for i in items if "_cri-" in i}
+          for n in (1, 2, 3):
+              u = base + "/expositions/" + ("" if n == 1 else f"page-{n}")
+              fin, st, p = get(u, 10)
+              urls = [x["url"] for d in ld(p) if d.get("@type") == "ItemList" for x in d.get("itemListElement", [])]
+              print("LISTE", u, st, len(urls), "critiques", sum("_cri-" in x for x in urls))
+              crit |= {x for x in urls if "_cri-" in x}
+          print("CRITIQUES", len(crit))
+          stats = {"note": 0, "sans": 0}
+          for a in sorted(crit)[:45]:
+              if not rp.can_fetch(UA, a): print("INTERDIT", a); continue
+              try:
+                  fin, st, p = get(a, 10)
+              except Exception as e:
+                  print("ERREUR", a, e); continue
+              ev = [d for d in ld(p) if isinstance(d, dict) and (d.get("workPerformed") or {}).get("aggregateRating")]
+              if ev:
+                  d = ev[0]; r = d["workPerformed"]["aggregateRating"]; stats["note"] += 1
+                  print(f"NOTE {r['ratingValue']}/{r['bestRating']} n={r.get('ratingCount')} | {d.get('startDate')}→{d.get('endDate')} | {(d.get('location') or {}).get('name','')[:45]:45} | {d.get('name','')[:60]}")
+                  # libellé visible éventuel autour de la note
+                  m = re.findall(r"(On aime (?:un peu|beaucoup|passionnément)|On n.aime pas|Pas vu mais attirant)", p)
+                  if m: print("   LIBELLE", sorted(set(m)))
+              else:
+                  stats["sans"] += 1; print("SANS NOTE", a[-90:])
+          print("STATS", stats)
+          print("\n".join(fut.result()))
+          PY
+      - name: Enregistrer
+        if: always()
+        run: |
+          git config user.name "sonde[bot]"; git config user.email "sonde@users.noreply.github.com"
+          git add sonde && git commit -m "Pages notes" && git push
