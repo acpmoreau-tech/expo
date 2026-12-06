@@ -82,6 +82,20 @@
         "billet jumele",
         "masterpieces"
       ]
+    },
+    {
+      "nom": "Musée de l'Air et de l'Espace",
+      "base": "https://billetterie.museeairespace.fr",
+      "site": "velmuseeairespace",
+      "lieu": "Musée de l'Air et de l'Espace",
+      "actif": true,
+      "exclure": [
+        "contremarque",
+        "audioguide",
+        "pass prioritaire",
+        "billet jumele",
+        "masterpieces"
+      ]
     }
   ],
   "sans_lecture": [

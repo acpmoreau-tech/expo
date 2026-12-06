@@ -1,0 +1,78 @@
+name: Sonde billetteries (essai ponctuel)
+on:
+  push:
+    branches: ["claude/sonde-billetteries-lecteur-*"]
+permissions:
+  contents: write
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Air et Espace (lecteur See Tickets)
+        run: |
+          python3 - <<'PY'
+          import json, collections
+          from expo_sync import seetickets
+          config = [b for b in json.load(open("config/billetteries.json", encoding="utf-8"))["seetickets"] if "Air" in b["nom"]]
+          items, slots, erreurs = seetickets.collect(config, [])
+          print("erreurs", erreurs)
+          par = collections.defaultdict(list)
+          for s in slots: par[s.item_id].append(s)
+          for it in items:
+              h = [s for s in par[it.id] if hasattr(s.debut, "hour")]
+              print(f"{it.type[:16]:16} | enfants={it.enfants!s:5} age={it.age_min} | {it.titre[:60]:60} | jours={len(par[it.id])-len(h)} heures={len(h)}")
+          PY
+      - name: Pages Tickeasy et billetteries « /content »
+        run: |
+          python3 - <<'PY'
+          import re, time, html, urllib.request, urllib.parse, http.cookiejar, pathlib
+          UA = "ExposParis/1.0 (application privee familiale, une lecture par jour)"
+          DEPARTS = {
+            "armee": "https://billetterie.musee-armee.fr/fr-FR/accueil",
+            "chasse": "https://chassenature.tickeasy.com/fr-FR/accueil-billetterie",
+            "rodin": "https://musee-rodin.tickeasy.com/fr-FR/",
+            "montmartre": "https://museedemontmartre.tickeasy.com/fr-FR/",
+            "egouts": "https://billetterie-egouts.paris.fr/fr-FR/accueil",
+            "picasso": "https://billetterie.museepicassoparis.fr/content",
+            "ima": "https://billetterie.imarabe.org/content",
+            "marine": "https://billetterie.musee-marine.fr/content",
+          }
+          out = pathlib.Path("sonde/plateformes"); out.mkdir(parents=True, exist_ok=True)
+          for nom, depart in DEPARTS.items():
+              hote = urllib.parse.urlsplit(depart).netloc
+              op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+              def get(u):
+                  time.sleep(1)
+                  r = op.open(urllib.request.Request(u, headers={"User-Agent": UA, "Accept-Language": "fr-FR,fr"}), timeout=30)
+                  return r.geturl(), r.read(800000).decode(r.headers.get_content_charset() or "utf-8", "replace")
+              try:
+                  _, robots = get(f"https://{hote}/robots.txt")
+              except Exception as e:
+                  robots = f"ERREUR {e}"
+              (out / f"{nom}-robots.txt").write_text(robots)
+              file, vus, n = [depart], set(), 0
+              while file and n < 8:
+                  u = file.pop(0)
+                  if u in vus: continue
+                  vus.add(u)
+                  try:
+                      fin, page = get(u)
+                  except Exception as e:
+                      print(nom, "ERREUR", u, e); continue
+                  n += 1
+                  (out / f"{nom}-{n:02d}.html").write_text(f"<!-- {u} -> {fin} -->\n" + page)
+                  print(nom, n, u, len(page))
+                  for l in re.findall(r'href="([^"#]+)"', page):
+                      l = urllib.parse.urljoin(fin, html.unescape(l))
+                      if urllib.parse.urlsplit(l).netloc == hote and not re.search(r"\.(css|js|png|jpe?g|svg|ico|pdf|webp)(\?|$)|connexion|login|compte|panier|cart|account|cgv|mentions", l, re.I) and l not in vus:
+                          file.append(l)
+          PY
+      - name: Enregistrer
+        run: |
+          git config user.name "sonde[bot]"; git config user.email "sonde@users.noreply.github.com"
+          git add sonde && git commit -m "Pages des plateformes" && git push
