@@ -16,42 +16,49 @@ jobs:
       - name: Pages des billetteries
         run: |
           python3 - <<'PY'
-          import re, time, urllib.request, http.cookiejar, pathlib
+          import re, time, json, urllib.request, urllib.parse, http.cookiejar, pathlib
           UA = "ExposParis/1.0 (application privee familiale, une lecture par jour)"
-          out = pathlib.Path("sonde/produits"); out.mkdir(parents=True, exist_ok=True)
-          pages = [
-            "https://billetterie.musee-orsay.fr/entree-horodatee-au-musee-d-orsay-visite-css5-museeorsay-pg51-ei1100509.html",
-            "https://billetterie.musee-orsay.fr/une-statue-pour-la-liberte-expo-css5-museeorsay-pg51-ei1126255.html",
-            "https://billetterie.musee-orangerie.fr/entree-horodatee-au-musee-de-l-orangerie-expo-css5-museeorangerie-pg51-ei1073317.html",
-            "https://billetterie.musee-orangerie.fr/monet-au-fil-de-l-eau-expo-css5-museeorangerie-pg51-ei1126259.html",
-            "https://billetterie.musee-orangerie.fr/la-fabrique-des-nympheas-6-12-ans-atelier-css5-museeorangerie-pg51-ei1074115.html",
-          ]
-          jar = http.cookiejar.CookieJar()
-          op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
-          def get(u):
-              time.sleep(1)
-              r = op.open(urllib.request.Request(u, headers={"User-Agent": UA, "Accept-Language": "fr-FR,fr"}), timeout=30)
-              cs = r.headers.get_content_charset() or "latin-1"
-              return r.geturl(), r.read().decode(cs, "replace")
-          scripts = set()
-          for n, u in enumerate(pages, 1):
-              try:
-                  fin, page = get(u)
-              except Exception as e:
-                  print("ERREUR", u, e); continue
-              (out / f"p{n}.html").write_text(f"<!-- {u} -> {fin} -->\n" + page)
-              print(n, fin, len(page))
-              for src in re.findall(r'<script[^>]+src="([^"]+)"', page):
-                  if "billetterie5" in src or src.startswith("/"):
-                      scripts.add(src if src.startswith("http") else "https://" + fin.split("/")[2] + src)
-          for n, u in enumerate(sorted(scripts), 1):
-              try:
-                  fin, js = get(u)
-                  (out / f"s{n}.js").write_text(f"// {u}\n" + js); print("script", u, len(js))
-              except Exception as e:
-                  print("ERREUR", u, e)
+          out = pathlib.Path("sonde/ajax"); out.mkdir(parents=True, exist_ok=True)
+          for site, base in (("museeorsay", "https://billetterie.musee-orsay.fr"),
+                             ("museeorangerie", "https://billetterie.musee-orangerie.fr")):
+              jar = http.cookiejar.CookieJar()
+              op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
+              def get(u, ajax=False):
+                  time.sleep(1)
+                  h = {"User-Agent": UA, "Accept-Language": "fr-FR,fr"}
+                  if ajax: h["X-Requested-With"] = "XMLHttpRequest"
+                  r = op.open(urllib.request.Request(u, headers=h), timeout=30)
+                  return r.read().decode(r.headers.get_content_charset() or "latin-1", "replace")
+              accueil = get(f"{base}/index-css5-{site}-pg1.html")
+              rubriques = sorted(set(re.findall(rf'href="({re.escape(base)}/[^"]*-css5-{site}-pg1-rg\d+\.html)"', accueil)))
+              print(site, "rubriques", rubriques)
+              produits = []
+              for r in rubriques:
+                  page = get(r)
+                  for p in re.findall(rf'href="({re.escape(base)}/[^"]*-css5-{site}-pg51-ei\d+\.html)"', page):
+                      if p not in produits: produits.append(p)
+              (out / f"{site}-produits.txt").write_text("\n".join(produits))
+              print(site, len(produits), "produits")
+              for p in produits[:12]:
+                  page = get(p)
+                  ev = re.search(r"var evenementId = (\d+);", page)
+                  jours = re.search(r"var listeTimeStamps = (\{.*?\});", page)
+                  complets = re.search(r"var codeEtatTimestampsIndispos = (\{.*?\});", page)
+                  info = {"page": p, "evenementId": ev and ev.group(1),
+                          "jours": jours and json.loads(jours.group(1)), "complets": complets and json.loads(complets.group(1))}
+                  if info["jours"]:
+                      libres = [j for j in info["jours"] if j not in (info["complets"] or {})][:2]
+                      for j in libres:
+                          a, m, d = j.split("-")
+                          q = urllib.parse.urlencode({"site": site, "p": 11, "px": 11, "idEvt": info["evenementId"], "jour": int(d), "mois": int(m), "annee": a})
+                          try:
+                              info["ajax_" + j] = get(f"{base}/ext/billetterie5/index.php?{q}", ajax=True)[:6000]
+                          except Exception as e:
+                              info["ajax_" + j] = f"ERREUR {e}"
+                  (out / (p.rsplit("-ei", 1)[1].replace(".html", "") + ".json")).write_text(json.dumps(info, ensure_ascii=False, indent=1))
+                  print(p, info["evenementId"], len(info["jours"] or {}))
           PY
       - name: Enregistrer
         run: |
           git config user.name "sonde[bot]"; git config user.email "sonde@users.noreply.github.com"
-          git add sonde && git commit -m "Pages produits Orsay / Orangerie" && git push
+          git add sonde && git commit -m "Réponses AJAX Orsay / Orangerie" && git push
