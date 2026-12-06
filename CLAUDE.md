@@ -198,6 +198,8 @@ jours ou semaines). Une **section enfants** liste les ateliers et visites pour e
 | Orsay, Orangerie (`billetterie.musee-orsay.fr`, `billetterie.musee-orangerie.fr`) | 🟡 bloqués depuis la session cloud mais **lisibles depuis GitHub Actions** (2026-12-06) ; robots.txt `Allow: /` pour `*` (interdits seulement aux robots d'entraînement d'IA). Plateforme « billetterie5 » (`/ext/billetterie5/index.php?site=museeorsay&p=…`, SeeTickets). Lecteur à écrire. |
 | Atelier des Lumières (`tickets.atelier-lumieres.com`), Billetweb | 🔴 captcha : ne pas contourner. |
 | Vivaticket / Tickeasy (Cité des sciences, Égouts, Montmartre, Palais de Tokyo, Guimet), Digitick (Lafayette Anticipations), Quai Branly (application JS) | 🟡 non lus (2026-12-05) : point d'accès des créneaux non trouvé. |
+| Tickeasy (Rodin, Montmartre, Chasse et Nature, Égouts, musée de l'Armée) | 🔴 (2026-12-06, essai depuis GitHub) : la date et la séance ne s'affichent qu'**après mise au panier** (étape 2 du tunnel). Un robot ne doit pas remplir de panier (places bloquées) : bouton « Voir les créneaux ». |
+| SecuTix – Picasso, Institut du Monde Arabe, Musée de la Marine | ✅ (2026-12-06) lecteur SecuTix ; billets hors Paris de la Marine écartés (`exclure`). |
 | Revendeurs affiliés (Tiqets, Viator) | 🟡 piste pour les lieux bloqués : API affiliés gratuite avec disponibilités (Tiqets), inscription à faire par l'utilisateur. Détail : rapport Notion, section F. |
 | OpenAgenda | ⏸️ API gratuite avec clé, non testée. |
 | Notes Google Places | ❌ compte de facturation requis (contraire au 0 €). |
