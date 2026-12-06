@@ -63,5 +63,12 @@ class ConfigurationBilletteries(unittest.TestCase):
         for ville in ("Brest", "Port-Louis", "Toulon", "Rochefort"):
             self.assertTrue(any(ville.lower() in m.lower() for m in marine["exclure"]), ville)
 
+    def test_billetteries_tickeasy_avec_bouton(self):
+        # Tickeasy n'affiche les dates qu'après mise au panier : pas de lecture, bouton « Voir les créneaux ».
+        config = json.loads((RACINE / "config" / "billetteries.json").read_text(encoding="utf-8"))
+        lieux = {r["lieu"] for r in config["sans_lecture"]}
+        for lieu in ("musee rodin", "chasse et de la nature", "musee de montmartre", "egouts"):
+            self.assertIn(lieu, lieux)
+
 if __name__ == "__main__":
     unittest.main()

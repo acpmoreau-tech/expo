@@ -193,6 +193,18 @@
       "url": "https://museedemontmartre.tickeasy.com/"
     },
     {
+      "nom": "Musée Rodin",
+      "lieu": "musee rodin",
+      "raison": "non_lue",
+      "url": "https://musee-rodin.tickeasy.com/"
+    },
+    {
+      "nom": "Musée de la Chasse et de la Nature",
+      "lieu": "chasse et de la nature",
+      "raison": "non_lue",
+      "url": "https://chassenature.tickeasy.com/"
+    },
+    {
       "nom": "Lafayette Anticipations",
       "lieu": "lafayette anticipations",
       "raison": "non_lue",
