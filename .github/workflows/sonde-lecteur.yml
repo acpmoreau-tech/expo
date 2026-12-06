@@ -1,0 +1,59 @@
+name: Sonde (essai ponctuel)
+on:
+  push:
+    branches: ["claude/sonde-billetteries-lecteur-*"]
+permissions:
+  contents: write
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Télérama (note publique ?)
+        run: |
+          python3 - <<'PY'
+          import re, time, html, json, urllib.request, urllib.parse, urllib.robotparser, pathlib
+          UA = "ExposParis/1.0 (application privee familiale, une lecture par jour)"
+          out = pathlib.Path("sonde/telerama"); out.mkdir(parents=True, exist_ok=True)
+          def get(u):
+              time.sleep(1)
+              r = urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": UA, "Accept-Language": "fr-FR,fr"}), timeout=30)
+              return r.geturl(), r.status, r.read(3000000).decode(r.headers.get_content_charset() or "utf-8", "replace")
+          base = "https://www.telerama.fr"
+          try:
+              _, st, rob = get(base + "/robots.txt"); (out / "robots.txt").write_text(rob)
+              print("ROBOTS", st, len(rob)); print(rob[:3000])
+          except Exception as e:
+              print("ROBOTS ERREUR", e); rob = ""
+          rp = urllib.robotparser.RobotFileParser(); rp.parse(rob.splitlines())
+          departs = [base + "/sortir/expositions", base + "/arts-expositions", base + "/sortir", base + "/sortir/paris/expositions"]
+          articles = set()
+          for i, d in enumerate(departs, 1):
+              if not rp.can_fetch(UA, d): print("INTERDIT", d); continue
+              try:
+                  fin, st, p = get(d)
+              except Exception as e:
+                  print("ERREUR", d, e); continue
+              (out / f"depart-{i}.html").write_text(f"<!-- {fin} -->\n" + p)
+              liens = {urllib.parse.urljoin(fin, html.unescape(l)) for l in re.findall(r'href="([^"#?]+)"', p)}
+              expos = sorted(l for l in liens if "telerama.fr" in l and re.search(r"expo|arts", l) and re.search(r"\d{5,}|critique", l))
+              print("DEPART", d, "->", fin, st, len(p), "liens expo:", len(expos)); print("  ", expos[:15])
+              articles |= set(expos)
+          for j, a in enumerate(sorted(articles)[:8], 1):
+              if not rp.can_fetch(UA, a): print("INTERDIT", a); continue
+              try:
+                  fin, st, p = get(a)
+              except Exception as e:
+                  print("ERREUR", a, e); continue
+              (out / f"article-{j}.html").write_text(f"<!-- {fin} -->\n" + p)
+              marques = sorted(set(m.lower() for m in re.findall(r"(on aime (?:un peu|beaucoup|passionn[ée]ment)|on n.aime pas|pas vu mais attirant|passionn[ée]ment|reviewRating|ratingValue|isAccessibleForFree[^,}]{0,20}|paywall|abonn[ée]s?)", p, re.I)))
+              print("ARTICLE", a, st, len(p), marques)
+              for bloc in re.findall(r'<script type="application/ld\+json">(.*?)</script>', p, re.S)[:3]:
+                  print("   LD", re.sub(r"\s+", " ", bloc)[:600])
+          PY
+      - name: Enregistrer
+        if: always()
+        run: |
+          git config user.name "sonde[bot]"; git config user.email "sonde@users.noreply.github.com"
+          git add sonde && git commit -m "Pages Télérama" && git push
