@@ -249,6 +249,7 @@ def _partager_billet_general(generaux: list[Item], slots: list[Slot], existants:
     copies = []
     for g in generaux:
         siens = [s for s in slots if s.item_id == g.id]
+        n = len(copies)
         for e in existants:
             if (e is g or e.type != "Exposition" or e.creneaux_temps_reel or not lieu_proche(e.lieu, g.lieu)
                     or (e.fin and e.fin < today)):
@@ -256,4 +257,8 @@ def _partager_billet_general(generaux: list[Item], slots: list[Slot], existants:
             e.creneaux_temps_reel = True
             copies.extend(replace(s, id=s.id.replace(g.id, e.id, 1), item_id=e.id, lieu=e.lieu,
                                   titre=s.titre.replace(g.titre, e.titre, 1)) for s in siens)
+        # Un simple billet d'entrée (« Billet expositions », « Entrée horodatée »…) dont les créneaux sont repris
+        # par les expositions du lieu n'a pas besoin de sa propre fiche ; un billet au titre d'exposition la garde.
+        if len(copies) > n and re.search(r"\b(billets?|entree)\b", fold(g.titre)):
+            g.masque = True
     return copies

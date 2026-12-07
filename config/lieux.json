@@ -68,5 +68,188 @@
     "Musée des Égouts",
     "Musée de la Marine",
     "Musée du Louvre"
-  ]
+  ],
+  "themes": {
+    "_commentaire": "Thème par défaut d'un lieu, donné aux fiches dont ni les étiquettes ni le titre n'indiquent de thème. Clé : morceau du nom du lieu, en minuscules sans accents (le premier qui correspond l'emporte).",
+    "orsay": [
+      "Peinture"
+    ],
+    "orangerie": [
+      "Peinture"
+    ],
+    "petit palais": [
+      "Peinture"
+    ],
+    "musee d'art moderne de paris": [
+      "Peinture"
+    ],
+    "picasso": [
+      "Peinture"
+    ],
+    "marmottan": [
+      "Peinture"
+    ],
+    "jacquemart-andre": [
+      "Peinture"
+    ],
+    "musee du luxembourg": [
+      "Peinture"
+    ],
+    "vie romantique": [
+      "Peinture"
+    ],
+    "cognacq-jay": [
+      "Peinture"
+    ],
+    "louvre": [
+      "Peinture"
+    ],
+    "bourdelle": [
+      "Sculpture"
+    ],
+    "zadkine": [
+      "Sculpture"
+    ],
+    "rodin": [
+      "Sculpture"
+    ],
+    "maillol": [
+      "Sculpture"
+    ],
+    "centre pompidou": [
+      "Art contemporain"
+    ],
+    "maison pompidou": [
+      "Art contemporain"
+    ],
+    "bourse de commerce": [
+      "Art contemporain"
+    ],
+    "palais de tokyo": [
+      "Art contemporain"
+    ],
+    "fondation louis vuitton": [
+      "Art contemporain"
+    ],
+    "lafayette anticipations": [
+      "Art contemporain"
+    ],
+    "fondation cartier-bresson": [
+      "Photo"
+    ],
+    "fondation cartier": [
+      "Art contemporain"
+    ],
+    "mac val": [
+      "Art contemporain"
+    ],
+    "jeu de paume": [
+      "Photo"
+    ],
+    "maison europeenne de la photographie": [
+      "Photo"
+    ],
+    "arts decoratifs": [
+      "Design"
+    ],
+    "nissim de camondo": [
+      "Design"
+    ],
+    "ceramique": [
+      "Design"
+    ],
+    "galliera": [
+      "Mode"
+    ],
+    "yves saint laurent": [
+      "Mode"
+    ],
+    "philharmonie": [
+      "Musique"
+    ],
+    "musee de la musique": [
+      "Musique"
+    ],
+    "monde arabe": [
+      "Arts du monde"
+    ],
+    "quai branly": [
+      "Arts du monde"
+    ],
+    "guimet": [
+      "Arts du monde"
+    ],
+    "cernuschi": [
+      "Arts du monde"
+    ],
+    "museum": [
+      "Sciences"
+    ],
+    "grande galerie de l'evolution": [
+      "Sciences"
+    ],
+    "musee de l'homme": [
+      "Sciences"
+    ],
+    "cite des sciences": [
+      "Sciences"
+    ],
+    "palais de la decouverte": [
+      "Sciences"
+    ],
+    "arts et metiers": [
+      "Sciences"
+    ],
+    "air et de l'espace": [
+      "Sciences"
+    ],
+    "chasse et de la nature": [
+      "Sciences"
+    ],
+    "carnavalet": [
+      "Histoire"
+    ],
+    "liberation de paris": [
+      "Histoire"
+    ],
+    "catacombes": [
+      "Histoire"
+    ],
+    "crypte archeologique": [
+      "Histoire"
+    ],
+    "cluny": [
+      "Histoire"
+    ],
+    "musee de l'armee": [
+      "Histoire"
+    ],
+    "memorial de la shoah": [
+      "Histoire"
+    ],
+    "egouts": [
+      "Histoire"
+    ],
+    "musee de la marine": [
+      "Histoire"
+    ],
+    "chateau de versailles": [
+      "Histoire"
+    ],
+    "montmartre": [
+      "Histoire"
+    ],
+    "albert-kahn": [
+      "Photo"
+    ],
+    "cite de l'architecture": [
+      "Architecture"
+    ],
+    "atelier des lumieres": [
+      "Immersif"
+    ],
+    "grand palais immersif": [
+      "Immersif"
+    ]
+  }
 }

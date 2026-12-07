@@ -1,11 +1,10 @@
 """Point d'entrée : python -m expo_sync [--dry-run]
 
 Collecte les expositions et créneaux, écrit l'export de l'application web (site/data/expos.json),
-met à jour Notion, puis envoie le récapitulatif par e-mail.
+met à jour la base Notion « Expositions », puis envoie le récapitulatif par e-mail.
 Variables d'environnement (secrets GitHub) :
   NOTION_TOKEN          jeton de l'intégration Notion (obligatoire hors --dry-run)
   NOTION_DB_EXPOS       ID de la base Expositions (valeur par défaut fournie)
-  NOTION_DB_CRENEAUX    ID de la base Créneaux (valeur par défaut fournie)
   GMAIL_USER, GMAIL_APP_PASSWORD, ALERT_TO   pour les alertes e-mail (facultatif)
 """
 
@@ -20,16 +19,15 @@ from dataclasses import asdict
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from . import alerts, critiques, export, grandpalais, mad, opendata, secutix, seetickets
+from . import alerts, critiques, export, grandpalais, mad, opendata, rangement, secutix, seetickets
 from .model import PARIS, marquer_billetteries
 
 ROOT = Path(__file__).resolve().parent.parent
 ETAT = ROOT / "data" / "etat.json"
 EXPORT_WEB = ROOT / "site" / "data" / "expos.json"
 DB_EXPOS = "42a1d4dc5222811680d0f1dc8a37b262"
-DB_CRENEAUX = "42a1d4dc522281e89a33d0662bd55cab"
+DB_CRENEAUX = "42a1d4dc522281e89a33d0662bd55cab"  # base Créneaux : plus alimentée depuis le 2026-12-07
 JOURS_ALERTE_FERMETURE = (7, 1)
-NOTION_JOURS_CRENEAUX = 14  # Notion reçoit le résumé par jour des 14 prochains jours
 
 
 def load_json(path: Path, default):
@@ -48,7 +46,8 @@ def hotes_en_erreur(billetteries: dict, erreurs: list[str]) -> set[str]:
 
 
 def collect():
-    lieux = load_json(ROOT / "config" / "lieux.json", {})["lieux"]
+    config_lieux = load_json(ROOT / "config" / "lieux.json", {})
+    lieux = config_lieux["lieux"]
     billetteries = load_json(ROOT / "config" / "billetteries.json", {})
     erreurs = []
     try:
@@ -63,6 +62,7 @@ def collect():
         s_items, s_slots, s_err = source.collect(config, items)
         items, slots, erreurs = items + s_items, slots + s_slots, erreurs + s_err
     marquer_billetteries(items, billetteries.get("sans_lecture", []))
+    rangement.ranger(items, config_lieux.get("themes"))
     # Notes de la presse (données publiques des critiques), mémorisées d'un jour à l'autre.
     chemin_memo = ROOT / "data" / "critiques.json"
     memo = load_json(chemin_memo, {})
@@ -94,14 +94,13 @@ def main() -> int:
         print(f"Aperçu écrit dans {out.relative_to(ROOT)}")
         return 0
 
-    from .notion import Notion, Stats, item_properties, slot_properties
+    from .notion import Notion, Stats, item_properties
 
     token = os.environ.get("NOTION_TOKEN")
     if not token:
         print("NOTION_TOKEN manquant.", file=sys.stderr)
         return 2
     db_expos = os.environ.get("NOTION_DB_EXPOS") or DB_EXPOS
-    db_creneaux = os.environ.get("NOTION_DB_CRENEAUX") or DB_CRENEAUX
     notion = Notion(token)
     etat = load_json(ETAT, {"expos": {}, "creneaux": {}})
     premier_passage = not etat["expos"]
@@ -110,29 +109,11 @@ def main() -> int:
     # 1. Expositions
     expos_idx = notion.index(db_expos)
     st_expos = Stats()
-    for it in items:
+    for it in (i for i in items if not i.masque):
         notion.upsert(db_expos, it.id, item_properties(it), expos_idx, etat["expos"], st_expos, cover=it.image)
 
-    # 2. Créneaux (reliés à leur exposition)
-    cren_idx = notion.index(db_creneaux)
-    st_cren = Stats()
-    actifs = set()
-    for s in slots:
-        jour = s.debut.date() if isinstance(s.debut, datetime) else s.debut
-        if not s.notion or not (today <= jour < today + timedelta(days=NOTION_JOURS_CRENEAUX)):
-            continue
-        expo = expos_idx.get(s.item_id)
-        notion.upsert(db_creneaux, s.id, slot_properties(s, expo.page_id if expo else None),
-                      cren_idx, etat["creneaux"], st_cren)
-        actifs.add(s.id)
-
-    # 3. Nettoyage : créneaux passés, expositions terminées depuis plus de 7 jours (sauf favoris).
-    for rid, row in list(cren_idx.items()):
-        fin = row.fin[:10] if row.fin else None
-        if rid not in actifs and fin and date.fromisoformat(fin) < today:
-            notion.archive(row.page_id)
-            etat["creneaux"].pop(rid, None)
-            st_cren.archives += 1
+    # 2. Nettoyage : expositions terminées depuis plus de 7 jours (sauf favoris).
+    # Les créneaux ne sont plus envoyés à Notion (décision du 2026-12-07) : la base Créneaux n'est plus touchée.
     courants = {i.id for i in items}
     for rid, row in list(expos_idx.items()):
         fin = row.fin[:10] if row.fin else None
@@ -146,10 +127,8 @@ def main() -> int:
     ETAT.write_text(json.dumps(etat, ensure_ascii=False, indent=0, sort_keys=True), encoding="utf-8")
     print(f"Notion expositions : {len(st_expos.crees)} créées, {st_expos.maj} mises à jour, "
           f"{st_expos.inchanges} inchangées, {st_expos.archives} archivées")
-    print(f"Notion créneaux : {len(st_cren.crees)} créés, {st_cren.maj} mis à jour, "
-          f"{st_cren.inchanges} inchangés, {st_cren.archives} archivés")
 
-    # 4. Alertes e-mail
+    # 3. Alertes e-mail
     favoris = {rid: row for rid, row in expos_idx.items() if row.favori or row.a_voir}
     fermetures = []
     for rid, row in favoris.items():

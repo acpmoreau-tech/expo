@@ -364,6 +364,7 @@ function ouvrirFiche(id) {
   dlg.innerHTML = `<form method="dialog"><button class="fermer" aria-label="Fermer">✕</button></form>
     ${it.image ? `<img class="banniere" src="${esc(it.image)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}
     <div class="fiche-corps">
+      ${it.credit ? `<p class="credit">Photo : ${esc(it.credit)}</p>` : ""}
       <p class="type">${esc(it.type)}${(it.themes || []).filter((t) => t !== "Autre").map((t) => ` · ${esc(t)}`).join("")}</p>
       <h2>${esc(it.titre)}</h2>
       <p class="lieu">${esc(it.lieu)}${it.adresse ? `<br><small>${esc(it.adresse)}</small>` : ""}</p>
@@ -378,7 +379,7 @@ function ouvrirFiche(id) {
         <button class="btn ${av ? "on" : ""}" data-action="avoir">🔖 ${av ? "À voir" : "Marquer « à voir »"}</button>
       </div>
       ${critiques(it)}
-      ${it.description ? `<p class="description">${esc(it.description).replace(/\n/g, "<br>")}</p>` : ""}
+      ${descriptionHtml(it)}
       ${encartBilletterie(it)}
       ${creneaux.length ? `${it.billetterie ? "" : "<h3>Créneaux</h3>"}<ul class="liste-creneaux">${creneaux.map(ligneJour).join("")}</ul>
           <p class="note">${it.tempsReel ? "Disponibilités relevées ce matin sur la billetterie officielle." : "Séances de l'agenda officiel : disponibilité à vérifier sur la billetterie."}</p>` : ""}
@@ -390,6 +391,58 @@ function ouvrirFiche(id) {
   dlg.dataset.id = it.id;
   if (!dlg.open) dlg.showModal();
   dlg.scrollTop = 0;
+}
+
+// Description : 3 à 4 lignes, le reste derrière « Lire la suite ».
+const DESCRIPTION_COURTE = 280;
+function descriptionHtml(it) {
+  if (!it.description) return "";
+  const longue = it.description.length > DESCRIPTION_COURTE;
+  return `<p class="description${longue ? " replie" : ""}">${esc(it.description).replace(/\n/g, "<br>")}</p>`
+    + (longue ? `<button class="lien lire-suite">Lire la suite</button>` : "");
+}
+
+/* ---------- Sources des données ---------- */
+
+// Nom des sources en échec ce matin (le nom est en tête du message d'erreur, avant « : »).
+function sourcesEnEchec(d) {
+  return [...new Set((d.erreurs || []).map((e) => e.split(" : ")[0].replace(/\s*\(.*\)\s*$/, "").trim()).filter(Boolean))];
+}
+
+function afficherAlerteSources() {
+  const noms = sourcesEnEchec(etat.donnees);
+  const p = $("#alerte-sources");
+  p.hidden = !noms.length;
+  if (!noms.length) return;
+  p.innerHTML = `⚠️ ${noms.length === 1 ? "1 source n'a pas pu être lue" : `${noms.length} sources n'ont pas pu être lues`} ce matin : `
+    + `les créneaux affichés sont ceux du dernier relevé quand il est récent. <button class="lien" data-apropos>Détails</button>`;
+}
+
+function ouvrirApropos() {
+  const d = etat.donnees;
+  const noms = sourcesEnEchec(d);
+  const dlg = $("#apropos");
+  dlg.innerHTML = `<form method="dialog"><button class="fermer" aria-label="Fermer">✕</button></form>
+    <div class="fiche-corps">
+      <h2>À propos</h2>
+      <p>${d ? `Mis à jour ${fmtJour(d.genere)} à ${fmtHeure(d.genere)}` : ""}. Les données sont relues chaque matin.</p>
+      <h3>État des sources ce matin</h3>
+      ${noms.length ? `<p>Pas pu être lues (file d'attente ou site indisponible) :</p><ul class="etat-sources">${noms.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>
+        <p class="note">Leurs créneaux sont ceux du relevé précédent (mention « Relevé du … »), s'il date de moins de 3 jours.</p>`
+        : "<p>Toutes les sources ont été lues ce matin.</p>"}
+      <h3>D'où viennent les données</h3>
+      <ul>
+        <li>Expositions et activités : open data de la Ville de Paris, « Que faire à Paris ? », sous
+          <a href="https://opendatacommons.org/licenses/odbl/" target="_blank" rel="noopener">licence ODbL</a>.</li>
+        <li>Créneaux : billetteries officielles des musées, lues sans contourner aucune protection. Quand une billetterie
+          ne peut pas être lue, un bouton renvoie vers elle.</li>
+        <li>Notes de la presse : note publique des critiques de Télérama (le texte reste réservé à ses abonnés).</li>
+        <li>Carte : © contributeurs OpenStreetMap.</li>
+      </ul>
+      <h3>Photos</h3>
+      <p>Les photos appartiennent aux musées et à leurs auteurs ; le crédit est indiqué sur la fiche quand la source le donne.</p>
+    </div>`;
+  if (!dlg.open) dlg.showModal();
 }
 
 // Notes de la presse : la note publique et un lien vers la critique (réservée aux abonnés).
@@ -505,7 +558,14 @@ function brancher() {
     const el = e.target.closest(".carte[data-id], .agenda li[data-id]");
     if (el) ouvrirFiche(el.dataset.id);
   });
-  $("#fiche").addEventListener("click", (e) => { if (e.target === $("#fiche")) $("#fiche").close(); });
+  $("#fiche").addEventListener("click", (e) => {
+    if (e.target === $("#fiche")) $("#fiche").close();
+    const suite = e.target.closest(".lire-suite");
+    if (suite) { suite.previousElementSibling.classList.remove("replie"); suite.remove(); }
+  });
+  $("#apropos").addEventListener("click", (e) => { if (e.target === $("#apropos")) $("#apropos").close(); });
+  $("#btn-apropos").addEventListener("click", ouvrirApropos);
+  $("#alerte-sources").addEventListener("click", (e) => { if (e.target.closest("[data-apropos]")) ouvrirApropos(); });
 }
 
 /* ---------- Démarrage ---------- */
@@ -521,6 +581,7 @@ async function demarrer() {
     etat.donnees = d;
     $("#maj").textContent = `Mis à jour ${fmtJour(d.genere)} à ${fmtHeure(d.genere)}`;
     brancher();
+    afficherAlerteSources();
     afficher();
   } catch (err) {
     $("#resume").textContent = "Impossible de charger les données. Vérifiez la connexion puis rechargez la page.";

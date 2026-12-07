@@ -4,7 +4,7 @@ Application privée qui liste les expositions visitables à Paris et en petite c
 avec les créneaux disponibles et une section enfants. Deux interfaces :
 
 - **application web** (`site/`) : installable sur téléphone, hébergée gratuitement sur Cloudflare Pages ;
-- **Notion** (projet « App Expos Paris », bases *Expositions* et *Créneaux*), qui sert aussi d'espace de pilotage.
+- **Notion** (projet « App Expos Paris », base *Expositions*), qui sert aussi d'espace de pilotage.
 
 ## Fonctionnement
 
@@ -20,14 +20,18 @@ Chaque matin, GitHub Actions (`.github/workflows/sync.yml`) lance `python -m exp
    - Grand Palais : places restantes par jour ;
    puis ajoute les notes de la presse (`config/critiques.json`) : la note publique des critiques de Télérama
    (jamais le texte des articles), mémorisée dans `data/critiques.json` ;
-3. met à jour les bases Notion (création, mise à jour si changement, archivage des créneaux passés
-   et des expositions terminées depuis plus de 7 jours, sauf favoris) ;
+   enfin range les fiches (`expo_sync/rangement.py`) : ateliers, visites et conférences publiés comme
+   « exposition » requalifiés (activité enfants ou « Événement »), nom de lieu unifié, arrondissement
+   corrigé (75116 → 75016), thème par défaut du lieu (`config/lieux.json`, rubrique `themes`) quand aucun
+   thème n'est reconnu, lignes publicitaires retirées des descriptions ;
+3. met à jour la base Notion *Expositions* (création, mise à jour si changement, archivage des expositions
+   terminées depuis plus de 7 jours, sauf favoris) ;
 4. écrit `site/data/expos.json`, lu par l'application web (le workflow le commite, ce qui redéploie le site) ;
 5. envoie un récapitulatif par e-mail : favoris qui ferment dans 7 jours ou 1 jour, créneaux
    disponibles sur les favoris, nouveautés.
 
-Notion reçoit le résumé par jour des créneaux sur 14 jours ; le détail heure par heure et le nombre de
-places ne vont que dans l'application web.
+Depuis le 2026-12-07, Notion ne reçoit plus que les expositions : les créneaux ne vont que dans l'application
+web (l'ancienne base *Créneaux* n'est plus modifiée).
 
 Les colonnes **Favori**, **À voir** et **Note perso** de Notion ne sont jamais modifiées par le script.
 `data/etat.json` mémorise l'empreinte de chaque ligne pour n'écrire dans Notion que ce qui change.

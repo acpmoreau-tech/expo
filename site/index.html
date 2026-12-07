@@ -18,7 +18,8 @@
   <header class="entete">
     <div class="entete-ligne">
       <h1>Expos Paris</h1>
-      <span id="maj" class="maj"></span>
+      <span class="entete-infos"><span id="maj" class="maj"></span>
+        <button id="btn-apropos" class="btn-apropos" aria-label="À propos" title="À propos : sources des données">ⓘ</button></span>
     </div>
     <div class="recherche">
       <input id="q" type="search" placeholder="Rechercher une expo, un musée…" autocomplete="off" aria-label="Rechercher">
@@ -33,7 +34,7 @@
       <button class="puce" data-filtre="fermeBientot">Ferme bientôt</button>
       <button class="puce" data-filtre="creneauxLibres">Créneaux libres</button>
       <button class="puce" data-filtre="enfants" data-onglets="expos">Adapté aux enfants</button>
-      <button class="puce" data-filtre="evenements" data-onglets="expos">+ Rencontres et visites guidées</button>
+      <button class="puce" data-filtre="evenements" data-onglets="expos">+ Rencontres, visites</button>
     </div>
     <div id="filtres" class="filtres" hidden>
       <label>Thème
@@ -59,6 +60,7 @@
   </header>
 
   <main>
+    <p id="alerte-sources" class="alerte-sources" hidden></p>
     <p id="resume" class="resume" aria-live="polite"></p>
     <section id="vue-liste" class="grille"></section>
     <section id="vue-carte" hidden><div id="carte"></div></section>
@@ -75,6 +77,7 @@
   </nav>
 
   <dialog id="fiche" class="fiche"></dialog>
+  <dialog id="apropos" class="fiche apropos"></dialog>
 
   <script src="vendor/leaflet/leaflet.js"></script>
   <script src="app.js"></script>

@@ -57,6 +57,7 @@ def _item(it: Item, limite: datetime) -> dict:
         "lon": it.lon,
         "description": it.description,
         "image": it.image,
+        "credit": it.credit,
         "tempsReel": it.creneaux_temps_reel,
         "billetterie": it.billetterie,
         "critiques": it.critiques,
@@ -116,6 +117,9 @@ def write(path: Path, items: list[Item], slots: list[Slot], erreurs: list[str],
           hotes_en_erreur: set[str] | None = None) -> int:
     """Écrit l'export et renvoie le nombre d'octets. Les créneaux des billetteries de `hotes_en_erreur`
     sont repris du précédent export (voir `_reprendre`)."""
+    masques = {i.id for i in items if i.masque}
+    items = [i for i in items if not i.masque]
+    slots = [s for s in slots if s.item_id not in masques]
     now = datetime.now(PARIS)
     limite = now + timedelta(days=HORIZON_JOURS)
     aujourd_hui = now.date()
