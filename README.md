@@ -49,6 +49,9 @@ Site statique sans étape de construction : `index.html`, `style.css`, `app.js`,
   thème, arrondissement, âge ; tri. Les filtres sont mémorisés.
 - Les fiches « Exposition » de moins de 3 semaines avec ≤ 4 dates (conférences, visites guidées…) sont
   exportées avec le type « Événement » et masquées par défaut dans l'onglet Expos.
+- Vue compacte (par défaut sur téléphone) ou grandes cartes ; mode sombre automatique.
+- Fiche : l'essentiel d'abord, créneaux en calendrier du mois (un jour touché montre ses horaires), boutons
+  Partager (lien direct `#f=…` vers la fiche) et Agenda (fichier `.ics` ou Google Agenda), aide intégrée (« ? »).
 - Favoris et « à voir » : enregistrés **dans le navigateur** de chaque appareil (pas encore reliés à Notion).
 
 Hébergement : Cloudflare Pages relié au dépôt GitHub (aucune commande de build, dossier de sortie `site`),
