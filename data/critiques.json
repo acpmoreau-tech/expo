@@ -1,1 +1,259 @@
-{}
+{
+ "https://www.telerama.fr/arts-expositions/a-aigues-mortes-l-expo-rallumer-les-etoiles-de-sara-ouhaddou-investit-avec-poesie-les-remparts-de-la-cite_cri-7045663.php": {
+  "note": null,
+  "vu": "2026-12-07"
+ },
+ "https://www.telerama.fr/arts-expositions/a-bale-l-expo-helen-frankenthaler-celebre-enfin-la-grande-artiste-de-l-expressionnisme-abstrait_cri-7044364.php": {
+  "note": null,
+  "vu": "2026-12-07"
+ },
+ "https://www.telerama.fr/arts-expositions/a-ceret-l-expo-picabia-mediterranee-une-belle-celebration-du-dada-et-du-folklore-espagnol_cri-7045349.php": {
+  "note": null,
+  "vu": "2026-12-07"
+ },
+ "https://www.telerama.fr/arts-expositions/a-la-cite-de-l-architecture-l-exposition-patrimoines-en-resistance-invite-a-l-espoir-face-a-la-devastation_cri-7044548.php": {
+  "debut": "2026-05-20",
+  "fin": "2027-01-03",
+  "lieu": "Cité de l'architecture et du patrimoine - Palais de Chaillot",
+  "note": 3,
+  "sur": 5,
+  "titre": "Patrimoines en résistance. De Tombouctou à Odessa",
+  "vu": "2026-12-07"
+ },
+ "https://www.telerama.fr/arts-expositions/a-lausanne-une-collection-d-art-brut-haute-en-couleurs_cri-7044949.php": {
+  "note": null,
+  "vu": "2026-12-07"
+ },
+ "https://www.telerama.fr/arts-expositions/a-lyon-l-expo-photo-coree-du-nord-joue-avec-les-codes-de-la-propagande_cri-7046416.php": {
+  "note": null,
+  "vu": "2026-12-07"
+ },
+ "https://www.telerama.fr/arts-expositions/a-poitiers-sarah-lipska-l-art-dans-tous-ses-eclats-ou-la-redecouverte-d-une-artiste-aux-multiples-talents_cri-7045288.php": {
+  "note": null,
+  "vu": "2026-12-07"
+ },
+ "https://www.telerama.fr/arts-expositions/a-vannes-une-expo-parcours-inspiree-par-la-pensee-d-edgar-morin-dans-d-anciens-locaux-administratifs_cri-7047202.php": {
+  "note": null,
+  "vu": "2026-12-07"
+ },
+ "https://www.telerama.fr/arts-expositions/a-venise-une-retrospective-magistrale-de-michael-armitage-the-promise-of-change_cri-7044434.php": {
+  "note": null,
+  "vu": "2026-12-07"
+ },
+ "https://www.telerama.fr/arts-expositions/art-nouveau-art-deco-marseille-au-c-ur-des-styles-une-superbe-exposition-sur-la-recherche-du-beau_cri-7045762.php": {
+  "note": null,
+  "vu": "2026-12-07"
+ },
+ "https://www.telerama.fr/arts-expositions/au-festival-des-jardins-de-chaumont-sur-loire-une-floraison-de-clins-d-il-au-cinema_cri-7045056.php": {
+  "note": null,
+  "vu": "2026-12-07"
+ },
+ "https://www.telerama.fr/arts-expositions/au-frac-auvergne-un-dialogue-etonnant-entre-grands-maitres-et-jeunes-talents_cri-7046961.php": {
+  "note": null,
+  "vu": "2026-12-07"
+ },
+ "https://www.telerama.fr/arts-expositions/au-grand-palais-cezanne-et-nous-une-magnifique-exposition-qui-celebre-le-maitre-et-ses-heritiers_cri-7045993.php": {
+  "debut": "2026-09-23",
+  "fin": "2027-01-17",
+  "lieu": "Grand Palais",
+  "note": 3,
+  "sur": 5,
+  "titre": "Cezanne et nous",
+  "vu": "2026-12-07"
+ },
+ "https://www.telerama.fr/arts-expositions/au-grand-palais-le-rappeur-oli-reunit-warhol-eminem-et-zidane-dans-son-musee-imaginaire_cri-7047168.php": {
+  "debut": "2026-12-02",
+  "fin": "2027-02-21",
+  "lieu": "Grand Palais",
+  "note": 4,
+  "sur": 5,
+  "titre": "Le Musée imaginaire d’Oli",
+  "vu": "2026-12-07"
+ },
+ "https://www.telerama.fr/arts-expositions/au-memorial-de-caen-le-regard-amer-d-omar-victor-diop-sur-l-histoire-coloniale-de-l-afrique-subsaharienne_cri-7045738.php": {
+  "note": null,
+  "vu": "2026-12-07"
+ },
+ "https://www.telerama.fr/arts-expositions/au-rijskmuseum-l-exposition-metamorphoses-decline-l-exceptionnel-heritage-artistique-du-poeme-d-ovide_cri-7044206.php": {
+  "note": null,
+  "vu": "2026-12-07"
+ },
+ "https://www.telerama.fr/arts-expositions/au-van-gogh-museum-d-amsterdam-une-magnifique-retrospective-de-james-mcneill-whistler_cri-7046843.php": {
+  "note": null,
+  "vu": "2026-12-07"
+ },
+ "https://www.telerama.fr/arts-expositions/avec-ce-qui-reste-le-plasticien-lionel-sabatte-retourne-a-la-poussiere-au-musee-de-la-chasse-et-de-la-nature_cri-7046391.php": {
+  "note": null,
+  "vu": "2026-12-07"
+ },
+ "https://www.telerama.fr/arts-expositions/blackground-murmures-des-mornes-a-bordeaux-une-exposition-interroge-l-histoire-coloniale_cri-7045646.php": {
+  "note": null,
+  "vu": "2026-12-07"
+ },
+ "https://www.telerama.fr/arts-expositions/croire-et-guerir-a-saint-denis-d-herbiers-en-grigris-une-expo-revigorante-sur-la-maladie-et-le-soin_cri-7044895.php": {
+  "debut": "2026-05-27",
+  "fin": "2027-01-10",
+  "lieu": "Musée d'Art et d'Histoire Paul Éluard",
+  "note": 4,
+  "sur": 5,
+  "titre": "Croire et guérir",
+  "vu": "2026-12-07"
+ },
+ "https://www.telerama.fr/arts-expositions/dans-le-var-la-fluorescence-a-pleins-tubes-de-l-artiste-americain-dan-flavin_cri-7044718.php": {
+  "note": null,
+  "vu": "2026-12-07"
+ },
+ "https://www.telerama.fr/arts-expositions/ernest-pignon-ernest-au-c-ur-de-deux-expositions-reussies-a-martigues-et-carpentras_cri-7044747.php": {
+  "note": null,
+  "vu": "2026-12-07"
+ },
+ "https://www.telerama.fr/arts-expositions/expo-hugo-et-l-architecture-met-en-lumiere-la-passion-de-l-auteur-pour-la-grande-ecriture-du-genre-humain_cri-7045084.php": {
+  "note": null,
+  "vu": "2026-12-07"
+ },
+ "https://www.telerama.fr/arts-expositions/expo-les-roches-rouges-a-draguignan-impressionnistes-fauves-et-nabis-du-cote-de-l-esterel_cri-7045525.php": {
+  "note": null,
+  "vu": "2026-12-07"
+ },
+ "https://www.telerama.fr/arts-expositions/expo-monet-peindre-le-temps-le-musee-de-l-orangerie-celebre-superbement-le-peintre-aux-mille-variations_cri-7046325.php": {
+  "debut": "2026-09-30",
+  "fin": "2027-01-25",
+  "lieu": "Musée de l'Orangerie",
+  "note": 5,
+  "sur": 5,
+  "titre": "Monet, peindre le temps",
+  "vu": "2026-12-07"
+ },
+ "https://www.telerama.fr/arts-expositions/exposition-dans-le-var-solitudes-insulaires-les-intenses-meditations-photographiques-de-klavdij-sluban_cri-7046112.php": {
+  "note": null,
+  "vu": "2026-12-07"
+ },
+ "https://www.telerama.fr/arts-expositions/georges-kars-un-bohemien-a-paris-enfin-expose-au-mahj-une-injustice-est-reparee_cri-7046919.php": {
+  "debut": "2026-10-15",
+  "fin": "2027-03-14",
+  "lieu": "Musée d'Art et d'Histoire du judaïsme",
+  "note": 4,
+  "sur": 5,
+  "titre": "Georges Kars, 1880-1945 - Un Bohémien à Paris",
+  "vu": "2026-12-07"
+ },
+ "https://www.telerama.fr/arts-expositions/georges-perec-modes-d-emploi-a-la-bnf-l-effervescence-de-l-ecrivain-dans-une-premiere-grande-expo_cri-7046427.php": {
+  "note": null,
+  "vu": "2026-12-07"
+ },
+ "https://www.telerama.fr/arts-expositions/henri-matisse-yves-saint-laurent-a-nice-un-dialogue-fecond-entre-deux-virtuoses_cri-7044939.php": {
+  "note": null,
+  "vu": "2026-12-07"
+ },
+ "https://www.telerama.fr/arts-expositions/je-suis-dans-des-mondes-etranges-a-la-maison-de-george-sand-sublimes-photos-d-un-amour-perdu_cri-7044379.php": {
+  "note": null,
+  "vu": "2026-12-07"
+ },
+ "https://www.telerama.fr/arts-expositions/jeanne-vicerial-incarnation-a-la-biennale-d-aix-en-provence-une-exploration-de-la-haute-sculpture_cri-7045501.php": {
+  "note": null,
+  "vu": "2026-12-07"
+ },
+ "https://www.telerama.fr/arts-expositions/kerry-james-marshall-au-musee-d-art-moderne-de-paris-des-toiles-percutantes-pour-incarner-la-culture-noire_cri-7046413.php": {
+  "debut": "2026-09-18",
+  "fin": "2027-01-24",
+  "lieu": "Musée d'Art Moderne de Paris",
+  "note": 5,
+  "sur": 5,
+  "titre": "Kerry James Marshall - The histories",
+  "vu": "2026-12-07"
+ },
+ "https://www.telerama.fr/arts-expositions/l-appel-des-profondeurs-exploration-tous-azymuts-des-grands-fonds-au-musee-de-la-marine_cri-7046910.php": {
+  "debut": "2026-10-14",
+  "fin": "2027-04-04",
+  "lieu": "Musée national de la Marine",
+  "note": 4,
+  "sur": 5,
+  "titre": "L'appel des profondeurs - Une aventure sous les mers de l’Antiquité à nos jours",
+  "vu": "2026-12-07"
+ },
+ "https://www.telerama.fr/arts-expositions/l-espace-entre-nous-une-brillante-exposition-du-bal-sur-le-lien-entre-photographe-et-modele_cri-7046020.php": {
+  "debut": "2026-06-19",
+  "fin": "2027-01-03",
+  "lieu": "Le Bal",
+  "note": 5,
+  "sur": 5,
+  "titre": "L'espace entre nous",
+  "vu": "2026-12-07"
+ },
+ "https://www.telerama.fr/arts-expositions/l-etoffe-de-l-artiste-au-musee-bourdelle-quand-l-habit-fait-le-createur_cri-7046480.php": {
+  "note": null,
+  "vu": "2026-12-07"
+ },
+ "https://www.telerama.fr/arts-expositions/l-expo-azzedine-alaia-et-l-afrique-a-paris-tout-l-art-de-la-reinterpretation-du-couturier-virtuose_cri-7046750.php": {
+  "debut": "2026-07-07",
+  "fin": "2027-01-04",
+  "lieu": "Fondation Azzedine Alaïa",
+  "note": 4,
+  "sur": 5,
+  "titre": "Azzedine Alaïa et l'Afrique",
+  "vu": "2026-12-07"
+ },
+ "https://www.telerama.fr/arts-expositions/l-exposition-kurt-schwitters-au-musee-picasso-la-retrospective-d-un-rebelle-de-l-art-moderne_cri-7046541.php": {
+  "note": null,
+  "vu": "2026-12-07"
+ },
+ "https://www.telerama.fr/arts-expositions/l-exposition-singulieres-au-lam-de-villeneuve-d-ascq-un-panorama-flamboyant-d-histoires-feminines_cri-7046803.php": {
+  "note": null,
+  "vu": "2026-12-07"
+ },
+ "https://www.telerama.fr/arts-expositions/la-place-du-corps-noir-en-amerique-au-c-ur-d-une-fascinante-exposition-de-lorna-simpson-a-venise_cri-7044271.php": {
+  "note": null,
+  "vu": "2026-12-07"
+ },
+ "https://www.telerama.fr/arts-expositions/la-statue-de-la-liberte-est-parisienne-a-orsay-la-genese-d-une-uvre-emblematique_cri-7046701.php": {
+  "debut": "2026-09-15",
+  "fin": "2027-01-31",
+  "lieu": "Musée d'Orsay",
+  "note": 4,
+  "sur": 5,
+  "titre": "Auguste Bartholdi  - La Liberté éclairant le monde",
+  "vu": "2026-12-07"
+ },
+ "https://www.telerama.fr/arts-expositions/le-cirque-fabrique-de-l-art-moderne-au-musee-de-montmartre-un-vibrionnant-tour-de-piste-pictural_cri-7046973.php": {
+  "note": null,
+  "vu": "2026-12-07"
+ },
+ "https://www.telerama.fr/arts-expositions/leon-tutundjian-une-uvre-poetique-et-fascinante-a-decouvrir-au-musee-de-grenoble_cri-7045137.php": {
+  "note": null,
+  "vu": "2026-12-07"
+ },
+ "https://www.telerama.fr/arts-expositions/look-40-ans-de-mode-au-musee-au-musee-des-arts-decoratifs-une-expo-elegante-sur-la-vie-du-vetement_cri-7046586.php": {
+  "debut": "2026-09-30",
+  "fin": "2027-04-04",
+  "lieu": "MAD - Musée des Arts décoratifs",
+  "note": 4,
+  "sur": 5,
+  "titre": "Look ! 40 ans de mode au musée",
+  "vu": "2026-12-07"
+ },
+ "https://www.telerama.fr/arts-expositions/manger-les-images-au-mucem-une-exposition-savoureuse-pour-les-yeux-et-l-esprit_cri-7047084.php": {
+  "note": null,
+  "vu": "2026-12-07"
+ },
+ "https://www.telerama.fr/arts-expositions/moteur-imaginaire-au-centre-d-art-large-une-premiere-exposition-joliment-carrossee_cri-7046412.php": {
+  "debut": "2026-10-17",
+  "fin": "2027-03-07",
+  "lieu": "Large",
+  "note": 4,
+  "sur": 5,
+  "titre": "Moteur imaginaire",
+  "vu": "2026-12-07"
+ },
+ "https://www.telerama.fr/arts-expositions/sorolla-maitre-de-la-lumiere-excursion-flamboyante-dans-le-realisme-espagnol_cri-7044527.php": {
+  "note": null,
+  "vu": "2026-12-07"
+ },
+ "https://www.telerama.fr/arts-expositions/un-ete-au-havre-le-rendez-vous-estival-d-art-contemporain-en-totale-adequation-avec-l-epoque_cri-7045547.php": {
+  "note": null,
+  "vu": "2026-12-07"
+ },
+ "https://www.telerama.fr/livre/thorgal-les-vies-d-un-heros-une-expo-foisonnante-et-remarquable-a-la-cite-de-la-bd-d-angouleme_cri-7047035.php": {
+  "note": null,
+  "vu": "2026-12-07"
+ }
+}
