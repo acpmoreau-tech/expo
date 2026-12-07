@@ -1,5 +1,5 @@
 /* Service worker : l'application s'ouvre même hors connexion (dernières données connues). */
-const VERSION = "expos-v3";
+const VERSION = "expos-v4";
 const COQUILLE = ["./", "index.html", "style.css", "app.js", "manifest.webmanifest", "icons/icon-192.png",
   "vendor/leaflet/leaflet.js", "vendor/leaflet/leaflet.css"];
 

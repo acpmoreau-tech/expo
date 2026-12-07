@@ -1,6 +1,6 @@
 /* Expos Paris – application web (aucune dépendance hormis Leaflet pour la carte).
  * Les données viennent de data/expos.json, produit chaque matin par expo_sync (GitHub Actions).
- * Favoris et « à voir » sont gardés dans le navigateur (localStorage).
+ * Favoris, « à voir » et choix d'affichage sont gardés dans le navigateur (localStorage).
  */
 "use strict";
 
@@ -23,6 +23,10 @@ const etat = {
   arr: "",
   age: "",
   tri: "fin",
+  // Vue compacte par défaut sur téléphone, grandes cartes sur ordinateur (choix mémorisé par appareil).
+  vue: localStorage.getItem("vue") || (matchMedia("(max-width: 600px)").matches ? "compacte" : "cartes"),
+  agendaComplets: false,
+  agendaFavoris: false,
   favoris: new Set(JSON.parse(localStorage.getItem("favoris") || "[]")),
   aVoir: new Set(JSON.parse(localStorage.getItem("aVoir") || "[]")),
 };
@@ -66,7 +70,7 @@ function fmtDuree(min) {
 function creneauxDe(item) { return etat.donnees.parItem.get(item.id) || []; }
 
 const LIBRE = new Set(["Disponible", "Peu de places"]);
-const MAX_HEURES_EN_LIGNE = 3; // au-delà, la ligne du jour résume et la grille des heures se déplie
+const MAX_HEURES_EN_LIGNE = 3; // agenda : au-delà, la ligne du jour résume le nombre d'horaires
 
 // Créneaux regroupés par jour (à partir d'aujourd'hui, horaires déjà passés exclus) :
 // [{ jour, horaires, resume, libres, dispo, places }]. `dispo` est l'état de la journée.
@@ -219,12 +223,12 @@ function badges(it, now) {
 function carte(it, now) {
   const st = statut(it, now);
   const fav = etat.favoris.has(it.id), av = etat.aVoir.has(it.id);
-  const dates = it.fin ? (it.debut && it.debut > now.slice(0, 10) ? `Du ${fmtDate(it.debut)} au ${fmtDate(it.fin)}` : `Jusqu'au ${fmtDate(it.fin)}`) : "";
+  const dates = it.fin ? datesTexte(it, now) : "";
   return `<article class="carte" data-id="${esc(it.id)}" tabindex="0">
     <div class="vignette">${it.image ? `<img src="${esc(it.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}
       <div class="actions-rapides">
-        <button class="rond ${fav ? "on" : ""}" data-action="favori" aria-label="Favori" aria-pressed="${fav}">♥</button>
-        <button class="rond ${av ? "on" : ""}" data-action="avoir" aria-label="À voir" aria-pressed="${av}">🔖</button>
+        <button class="rond ${fav ? "on" : ""}" data-action="favori" aria-label="Favori" aria-pressed="${fav}">${icone("coeur")}</button>
+        <button class="rond ${av ? "on" : ""}" data-action="avoir" aria-label="À voir" aria-pressed="${av}">${icone("signet")}</button>
       </div>
     </div>
     <div class="corps">
@@ -255,9 +259,12 @@ function afficher() {
 
   const nom = { expos: etat.evenements ? "fiche" : "exposition", enfants: "activité", favoris: "favori", carte: "lieu", agenda: "fiche" }[etat.onglet];
   $("#resume").textContent = `${liste.length} ${nom}${liste.length > 1 ? "s" : ""}`
-    + (etat.onglet === "favoris" && !liste.length ? " — touchez ♥ ou 🔖 sur une fiche pour l'ajouter ici" : "");
+    + (etat.onglet === "favoris" && !liste.length ? " — touchez le cœur ou le signet d'une fiche pour l'ajouter ici" : "");
   $("#vide").hidden = liste.length > 0 || etat.onglet === "favoris";
 
+  $("#btn-vue").hidden = !vueListe;
+  $("#btn-vue").setAttribute("aria-pressed", String(etat.vue === "compacte"));
+  $("#vue-liste").classList.toggle("compacte", etat.vue === "compacte");
   if (vueListe) $("#vue-liste").innerHTML = liste.map((it) => carte(it, now)).join("");
   else if (etat.onglet === "carte") afficherCarte(liste);
   else afficherAgenda(liste, now);
@@ -303,14 +310,16 @@ function afficherCarte(liste) {
 function afficherAgenda(liste, now) {
   const today = now.slice(0, 10);
   const nbJours = 21;
-  const visibles = new Map(liste.map((it) => [it.id, it]));
+  if (etat.agendaFavoris) liste = liste.filter((it) => etat.favoris.has(it.id) || etat.aVoir.has(it.id));
   const jours = new Map();
   for (let i = 0; i < nbJours; i++) jours.set(ajouterJours(today, i), []);
   const ajouter = (jour, ligne) => { if (jours.has(jour)) jours.get(jour).push(ligne); };
 
-  // Une ligne par fiche et par jour ; avec « Créneaux libres », les jours complets sont masqués.
+  // Une ligne par fiche et par jour. Jours complets masqués, sauf demande ; avec « Créneaux libres »,
+  // seuls restent les jours où il reste de la place.
   for (const it of liste) {
     for (const j of joursDe(it, now)) {
+      if (j.dispo === "Complet" && !etat.agendaComplets) continue;
       if (etat.creneauxLibres && !LIBRE.has(j.dispo)) continue;
       const heures = heuresAMontrer(j);
       const quoi = !j.horaires.length ? texteSeances(j.resume.seances)
@@ -329,13 +338,18 @@ function afficherAgenda(liste, now) {
     if (!lignes.length) continue;
     lignes.sort((a, b) => (a.tri < b.tri ? -1 : a.tri > b.tri ? 1 : 0));
     const titre = jour === today ? "Aujourd'hui" : jour === ajouterJours(today, 1) ? "Demain" : fmtJour(jour, true);
-    html.push(`<h3>${titre}</h3><ul>${lignes.map((l) => `<li data-id="${esc(l.it.id)}" tabindex="0">
+    html.push(`<details open data-jour="${jour}"><summary>${titre}</summary><ul>${lignes.map((l) => `<li data-id="${esc(l.it.id)}" tabindex="0">
       <span class="quand ${l.classe || ""}">${esc(l.quand || l.quoi)}</span>
       <span class="quoi"><strong>${esc(l.it.titre)}</strong><br><small>${esc(l.it.lieu)}</small></span>
       ${l.creneau ? `<span class="dispo ${classeDispo(l.creneau.dispo)}">${esc(libelleDispo(l.creneau, "Voir billetterie"))}</span>` : ""}
-    </li>`).join("")}</ul>`);
+    </li>`).join("")}</ul></details>`);
   }
-  $("#vue-agenda").innerHTML = html.join("") || `<p class="vide">Rien de prévu sur les ${nbJours} prochains jours avec ces filtres.</p>`;
+  const barre = `<div class="barre-agenda">
+    <label><input type="checkbox" data-agenda="agendaComplets" ${etat.agendaComplets ? "checked" : ""}> Afficher les jours complets</label>
+    <label><input type="checkbox" data-agenda="agendaFavoris" ${etat.agendaFavoris ? "checked" : ""}> Mes favoris seulement</label>
+    <label>Aller au <input type="date" id="agenda-date" min="${today}" max="${ajouterJours(today, nbJours - 1)}"></label>
+  </div>`;
+  $("#vue-agenda").innerHTML = barre + (html.join("") || `<p class="vide">Rien de prévu sur les ${nbJours} prochains jours avec ces filtres.</p>`);
   $("#resume").textContent = `Les ${nbJours} prochains jours : séances, créneaux, ouvertures et derniers jours`;
 }
 function texteSeances(n) { return n ? `${n} séance${n > 1 ? "s" : ""}` : "Billets"; }
@@ -347,19 +361,54 @@ function libelleDispo(c, inconnue) {
   return c.dispo + places;
 }
 
+/* ---------- Icônes dessinées (pas d'emoji : rendu identique sur tous les téléphones) ---------- */
+
+const ICONES = {
+  coeur: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+  signet: '<path d="M7 4h10v16l-5-4-5 4z"/>',
+  partager: '<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/>',
+  agenda: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+  itineraire: '<path d="M12 21s-6-6.2-6-11a6 6 0 0 1 12 0c0 4.8-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/>',
+};
+function icone(nom) {
+  return `<svg class="icone" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONES[nom]}</svg>`;
+}
+
 /* ---------- Fiche détaillée ---------- */
+
+let choixFiche = null; // créneau choisi dans la fiche ouverte : { debut, fin? }
+
+function datesTexte(it, now) {
+  if (!it.fin) return it.debut ? `À partir du ${fmtDate(it.debut)}` : "";
+  return it.debut && it.debut > now.slice(0, 10) ? `Du ${fmtDate(it.debut)} au ${fmtDate(it.fin)}` : `Jusqu'au ${fmtDate(it.fin)}`;
+}
+
+// Premier horaire (ou jour) encore libre d'après la billetterie.
+function prochainLibre(jours, now) {
+  for (const j of jours) {
+    if (!LIBRE.has(j.dispo)) continue;
+    if (!j.libres.length) return fmtJour(j.jour);
+    const debut = j.libres[0].debut;
+    const ecart = minutes(debut) - minutes(now);
+    return `${fmtJour(j.jour)} à ${fmtHeure(debut)}${ecart < 48 * 60 ? ` (dans ${fmtDuree(ecart)})` : ""}`;
+  }
+  return null;
+}
 
 function ouvrirFiche(id) {
   const it = etat.donnees.items.find((x) => x.id === id);
   if (!it) return;
   const now = maintenantParis();
-  const today = now.slice(0, 10);
-  const st = statut(it, now);
-  const creneaux = joursDe(it, now).slice(0, 30);
-  const complets = new Set(creneaux.filter((j) => j.dispo === "Complet").map((j) => j.jour));
+  const jours = joursDe(it, now).slice(0, 30);
+  const libre = prochainLibre(jours, now);
+  // Le prochain créneau libre remplace l'état « Dans … » quand celui-ci vient déjà de la billetterie.
+  const st = libre && prochaine(it, now)?.creneau ? null : statut(it, now);
+  const complets = new Set(jours.filter((j) => j.dispo === "Complet").map((j) => j.jour));
   const horaires = (it.ouvertures || []).filter(([d, f]) => (f || d) > now && !complets.has(d.slice(0, 10))).slice(0, 7);
   const fav = etat.favoris.has(it.id), av = etat.aVoir.has(it.id);
   const itineraire = it.lat != null ? `https://www.google.com/maps/dir/?api=1&destination=${it.lat},${it.lon}` : it.adresse ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(it.adresse)}` : null;
+  const prix = (it.prixDetail || it.prix || "").split("\n")[0];
+  choixFiche = null;
   const dlg = $("#fiche");
   dlg.innerHTML = `<form method="dialog"><button class="fermer" aria-label="Fermer">✕</button></form>
     ${it.image ? `<img class="banniere" src="${esc(it.image)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}
@@ -368,29 +417,168 @@ function ouvrirFiche(id) {
       <p class="type">${esc(it.type)}${(it.themes || []).filter((t) => t !== "Autre").map((t) => ` · ${esc(t)}`).join("")}</p>
       <h2>${esc(it.titre)}</h2>
       <p class="lieu">${esc(it.lieu)}${it.adresse ? `<br><small>${esc(it.adresse)}</small>` : ""}</p>
-      <p class="dates">${it.debut ? `Du ${fmtDate(it.debut)} ` : ""}${it.fin ? `${it.debut ? "au" : "Jusqu'au"} ${fmtDate(it.fin)}` : ""}</p>
-      ${st ? `<p class="statut ${st.classe}">${esc(st.texte)}</p>` : ""}
-      <div class="badges">${badges(it, now)}</div>
-      <div class="boutons">
-        ${it.lienResa ? `<a class="btn principal" href="${esc(it.lienResa)}" target="_blank" rel="noopener">Réserver</a>` : ""}
-        ${it.page && it.page !== it.lienResa ? `<a class="btn" href="${esc(it.page)}" target="_blank" rel="noopener">Page officielle</a>` : ""}
-        ${itineraire ? `<a class="btn" href="${esc(itineraire)}" target="_blank" rel="noopener">Itinéraire</a>` : ""}
-        <button class="btn ${fav ? "on" : ""}" data-action="favori">♥ ${fav ? "Favori" : "Ajouter aux favoris"}</button>
-        <button class="btn ${av ? "on" : ""}" data-action="avoir">🔖 ${av ? "À voir" : "Marquer « à voir »"}</button>
+      <div class="essentiel">
+        ${datesTexte(it, now) ? `<p class="dates">${datesTexte(it, now)}</p>` : ""}
+        ${st ? `<p class="statut ${st.classe}">${esc(st.texte)}</p>` : ""}
+        ${libre ? `<p class="statut ok">Prochain créneau libre : ${esc(libre)}</p>` : ""}
+        ${prix ? `<p class="prix">${esc(prix.length > 120 ? prix.slice(0, 117) + "…" : prix)}</p>` : ""}
       </div>
-      ${critiques(it)}
-      ${descriptionHtml(it)}
+      <div class="badges">${badges(it, now)}</div>
+      <div class="actions-fiche">
+        <button class="action ${fav ? "on" : ""}" data-action="favori" aria-pressed="${fav}">${icone("coeur")}<span>Favori</span></button>
+        <button class="action ${av ? "on" : ""}" data-action="avoir" aria-pressed="${av}">${icone("signet")}<span>À voir</span></button>
+        <button class="action" data-fiche="partager">${icone("partager")}<span>Partager</span></button>
+        <button class="action" data-fiche="agenda" aria-expanded="false">${icone("agenda")}<span>Agenda</span></button>
+        ${itineraire ? `<a class="action" href="${esc(itineraire)}" target="_blank" rel="noopener">${icone("itineraire")}<span>Itinéraire</span></a>` : ""}
+      </div>
+      <div class="menu-agenda" hidden></div>
+      ${it.lienResa ? `<a class="btn principal large" href="${esc(it.lienResa)}" target="_blank" rel="noopener">Réserver</a>` : ""}
+      ${it.page && it.page !== it.lienResa ? `<p class="page-officielle"><a href="${esc(it.page)}" target="_blank" rel="noopener">Page officielle du lieu</a></p>` : ""}
       ${encartBilletterie(it)}
-      ${creneaux.length ? `${it.billetterie ? "" : "<h3>Créneaux</h3>"}<ul class="liste-creneaux">${creneaux.map(ligneJour).join("")}</ul>
+      ${jours.length ? `${it.billetterie ? "" : "<h3>Créneaux</h3>"}${calendrierHtml(jours, now)}
           <p class="note">${it.tempsReel ? "Disponibilités relevées ce matin sur la billetterie officielle." : "Séances de l'agenda officiel : disponibilité à vérifier sur la billetterie."}</p>` : ""}
       ${horaires.length ? `<h3>Prochaines ouvertures</h3><ul class="liste-creneaux">${horaires.map(([d, f]) => `<li><span>${fmtJour(d)}</span><span>${fmtHeure(d)}${f && f.slice(0, 10) === d.slice(0, 10) && f > d ? "–" + fmtHeure(f) : ""}</span></li>`).join("")}</ul>` : ""}
-      ${it.prixDetail || it.prix ? `<h3>Prix</h3><p>${esc(it.prixDetail || it.prix)}</p>` : ""}
-      ${it.reservation ? `<p><strong>Réservation :</strong> ${esc(it.reservation.toLowerCase())}</p>` : ""}
-      ${it.public ? `<h3>Public</h3><p>${esc(it.public)}</p>` : ""}
+      ${critiques(it)}
+      ${descriptionHtml(it)}
+      ${it.prixDetail || it.prix || it.reservation || it.public ? `<div class="infos-pratiques">
+        ${it.prixDetail || it.prix ? `<h3>Prix</h3><p>${esc(it.prixDetail || it.prix)}</p>` : ""}
+        ${it.reservation ? `<p><strong>Réservation :</strong> ${esc(it.reservation.toLowerCase())}</p>` : ""}
+        ${it.public ? `<h3>Public</h3><p>${esc(it.public)}</p>` : ""}
+      </div>` : ""}
     </div>`;
   dlg.dataset.id = it.id;
+  dlg._jours = jours;
+  const premier = jours.find((j) => LIBRE.has(j.dispo)) || jours[0];
+  if (premier) choisirJour(premier.jour);
   if (!dlg.open) dlg.showModal();
   dlg.scrollTop = 0;
+  history.replaceState(null, "", `#f=${encodeURIComponent(it.id)}`);
+}
+
+/* Calendrier du mois : une pastille par jour (libre, peu de places, complet, à vérifier) ; un jour touché
+   affiche ses horaires dessous. */
+function calendrierHtml(jours, now) {
+  const today = now.slice(0, 10);
+  const parJour = new Map(jours.map((j) => [j.jour, j]));
+  const dernier = jours[jours.length - 1].jour;
+  const mois = [];
+  for (let m = today.slice(0, 7); m <= dernier.slice(0, 7); m = ajouterJours(m + "-01", 32).slice(0, 7)) mois.push(m);
+  const blocs = mois.map((m) => {
+    const premier = dateObj(m + "-01");
+    const decalage = (premier.getUTCDay() + 6) % 7; // lundi en premier
+    const cases = Array.from({ length: decalage }, () => `<span class="case-vide"></span>`);
+    for (let d = premier; d.getUTCMonth() === premier.getUTCMonth(); d = dateObj(ajouterJours(d.toISOString(), 1))) {
+      const jour = d.toISOString().slice(0, 10);
+      const j = parJour.get(jour);
+      const classe = j ? classeDispo(j.dispo) || "inconnu" : "";
+      const etatJour = j ? libelleDispo(j, "à vérifier") : jour < today ? "passé" : "pas de créneau";
+      cases.push(`<button class="jour-cal ${classe}" data-jour="${jour}" ${j && jour >= today ? "" : "disabled"}
+        aria-pressed="false" aria-label="${fmtJour(jour, true)} : ${esc(etatJour)}">${d.getUTCDate()}</button>`);
+    }
+    const nom = `${["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"][premier.getUTCMonth()]} ${premier.getUTCFullYear()}`;
+    return `<div class="mois"><p class="mois-titre">${nom}</p><div class="grille-mois">
+      ${["L", "M", "M", "J", "V", "S", "D"].map((x) => `<span class="jour-semaine">${x}</span>`).join("")}${cases.join("")}</div></div>`;
+  });
+  return `<div class="calendrier">${blocs.join("")}</div>
+    <p class="legende"><span class="puce-legende ok"></span>Libre <span class="puce-legende moyen"></span>Peu de places
+      <span class="puce-legende ko"></span>Complet <span class="puce-legende inconnu"></span>À vérifier
+      <button class="lien" data-aide>Comment lire les créneaux ?</button></p>
+    <div class="detail-jour"></div>`;
+}
+
+function choisirJour(jour) {
+  const dlg = $("#fiche");
+  const j = (dlg._jours || []).find((x) => x.jour === jour);
+  if (!j) return;
+  dlg.querySelectorAll(".jour-cal").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.jour === jour)));
+  choixFiche = !j.horaires.length && LIBRE.has(j.dispo) ? { debut: jour } : null;
+  const releve = (j.resume || j.horaires[0] || {}).releve;
+  const contenu = j.horaires.length
+    ? `<div class="grille-heures">${j.horaires.map((c) => `<button class="heure ${classeDispo(c.dispo)}" data-debut="${c.debut}"
+        ${c.dispo === "Complet" ? "disabled" : ""} title="${esc(libelleDispo(c, "À vérifier"))}">${fmtHeure(c.debut)}</button>`).join("")}</div>`
+    : `<p>${texteSeances(j.resume.seances)}</p>`;
+  dlg.querySelector(".detail-jour").innerHTML = `<p class="detail-entete"><strong class="detail-titre">${fmtJour(jour, true)}</strong>
+      <span class="dispo ${classeDispo(j.dispo)}">${esc(libelleDispo(j, "À vérifier"))}</span></p>
+    ${releve ? `<small class="releve">Relevé du ${fmtJour(releve)} à ${fmtHeure(releve)}</small>` : ""}${contenu}`;
+  majMenuAgenda();
+}
+
+function choisirHeure(bouton) {
+  const dlg = $("#fiche");
+  dlg.querySelectorAll(".detail-jour .heure").forEach((b) => b.classList.toggle("choisie", b === bouton));
+  choixFiche = { debut: bouton.dataset.debut };
+  majMenuAgenda();
+}
+
+/* ---------- Partager, ajouter à son agenda ---------- */
+
+function lienFiche(it) { return `${location.origin}${location.pathname}#f=${encodeURIComponent(it.id)}`; }
+
+async function partager(it) {
+  const texte = [it.lieu, datesTexte(it, maintenantParis()), it.page || it.lienResa].filter(Boolean).join("\n");
+  const url = lienFiche(it);
+  if (typeof navigator.share === "function") {
+    try { await navigator.share({ title: it.titre, text: texte, url }); } catch { /* partage annulé */ }
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(`${it.titre}\n${texte}\n${url}`);
+    message("Lien copié : collez-le dans un message.");
+  } catch {
+    message(`Lien de la fiche : ${url}`);
+  }
+}
+
+function message(texte) {
+  const m = $("#message");
+  m.textContent = texte;
+  m.hidden = false;
+  clearTimeout(message.minuterie);
+  message.minuterie = setTimeout(() => { m.hidden = true; }, 4000);
+}
+
+const DUREE_VISITE = 90; // minutes, quand l'heure de fin n'est pas connue
+// Rendez-vous proposé : le créneau choisi dans le calendrier, sinon la prochaine ouverture ou le prochain créneau.
+function rendezVous(it) {
+  const now = maintenantParis();
+  const choix = choixFiche || prochaine(it, now);
+  if (!choix) return null;
+  const debut = choix.debut;
+  if (debut.length === 10) return { debut, fin: null, journee: true };
+  const memeJour = choix.fin && choix.fin.slice(0, 10) === debut.slice(0, 10) && choix.fin > debut;
+  const fin = memeJour ? choix.fin : new Date((minutes(debut) + DUREE_VISITE) * 60000).toISOString().slice(0, 16);
+  return { debut, fin, journee: false };
+}
+
+const compact = (s) => s.replace(/[-:]/g, "");
+function fmtIcs(s) { return s.length === 10 ? compact(s) : `${compact(s)}00`; }
+
+function majMenuAgenda() {
+  const dlg = $("#fiche");
+  const menu = dlg.querySelector(".menu-agenda");
+  if (!menu) return;
+  const it = etat.donnees.items.find((x) => x.id === dlg.dataset.id);
+  const rdv = rendezVous(it);
+  if (menu.dataset.url) URL.revokeObjectURL(menu.dataset.url);
+  if (!rdv) { menu.innerHTML = "<p>Aucune date à proposer.</p>"; return; }
+  const finJour = rdv.journee ? ajouterJours(rdv.debut, 1) : rdv.fin;
+  const description = [it.lienResa ? `Réserver : ${it.lienResa}` : "", it.page && it.page !== it.lienResa ? it.page : ""].filter(Boolean).join("\n");
+  const lieu = [it.lieu, it.adresse].filter(Boolean).join(", ");
+  const echapper = (t) => t.replace(/[\;,]/g, (c) => "\\" + c).replace(/\n/g, "\\n");
+  const date = (nom, v) => rdv.journee ? `${nom};VALUE=DATE:${fmtIcs(v)}` : `${nom};TZID=Europe/Paris:${fmtIcs(v)}`;
+  const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Expos Paris//FR", "BEGIN:VEVENT",
+    `UID:${encodeURIComponent(it.id)}-${fmtIcs(rdv.debut)}@expos-paris`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").slice(0, 15)}Z`,
+    date("DTSTART", rdv.debut), date("DTEND", finJour), `SUMMARY:${echapper(it.titre)}`, `LOCATION:${echapper(lieu)}`,
+    `DESCRIPTION:${echapper(description)}`, "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+  const url = URL.createObjectURL(new Blob([ics], { type: "text/calendar;charset=utf-8" }));
+  menu.dataset.url = url;
+  const google = "https://calendar.google.com/calendar/render?" + new URLSearchParams({
+    action: "TEMPLATE", text: it.titre, dates: `${fmtIcs(rdv.debut)}/${fmtIcs(finJour)}`, ctz: "Europe/Paris", location: lieu, details: description,
+  });
+  const quand = rdv.journee ? `le ${fmtJour(rdv.debut)}` : `le ${fmtJour(rdv.debut)} à ${fmtHeure(rdv.debut)}`;
+  menu.innerHTML = `<p>Ajouter la visite ${quand}${choixFiche ? "" : " (choisissez un autre horaire dans le calendrier)"} :</p>
+    <a class="btn" href="${url}" download="${esc(it.titre.slice(0, 40).replace(/[^\p{L}\p{N} -]/gu, ""))}.ics">Agenda du téléphone</a>
+    <a class="btn" href="${esc(google)}" target="_blank" rel="noopener">Google Agenda</a>`;
 }
 
 // Description : 3 à 4 lignes, le reste derrière « Lire la suite ».
@@ -445,6 +633,34 @@ function ouvrirApropos() {
   if (!dlg.open) dlg.showModal();
 }
 
+function ouvrirAide() {
+  const dlg = $("#aide");
+  dlg.innerHTML = `<form method="dialog"><button class="fermer" aria-label="Fermer">✕</button></form>
+    <div class="fiche-corps">
+      <h2>Aide</h2>
+      <h3>Installer l'application sur le téléphone</h3>
+      <p><strong>iPhone (Safari)</strong></p>
+      <ol><li>Ouvrir l'application dans Safari.</li><li>Toucher le bouton Partager (carré avec une flèche vers le haut), en bas de l'écran.</li>
+        <li>Choisir « Sur l'écran d'accueil », puis « Ajouter ».</li></ol>
+      <p><strong>Android (Chrome)</strong></p>
+      <ol><li>Ouvrir l'application dans Chrome.</li><li>Toucher les trois points en haut à droite.</li>
+        <li>Choisir « Installer l'application » (ou « Ajouter à l'écran d'accueil »), puis confirmer.</li></ol>
+      <p>L'icône « Expos Paris » apparaît alors avec les autres applications ; elle s'ouvre même sans connexion (dernières données connues).</p>
+      <h3>Comment lire les créneaux</h3>
+      <ul>
+        <li><span class="puce-legende ok"></span> <strong>Libre</strong> : il reste des places ce jour-là ; touchez le jour pour voir les horaires.</li>
+        <li><span class="puce-legende moyen"></span> <strong>Peu de places</strong> : peu d'horaires encore libres, ou presque complets.</li>
+        <li><span class="puce-legende ko"></span> <strong>Complet</strong> : plus de place à la vente.</li>
+        <li><span class="puce-legende inconnu"></span> <strong>À vérifier</strong> : séance annoncée par l'agenda officiel, sans information de places.</li>
+        <li>Les disponibilités sont relevées chaque matin : elles peuvent avoir changé depuis. « Relevé du … » signale un relevé
+          plus ancien, quand la billetterie n'a pas pu être lue ce matin.</li>
+        <li>« Créneaux sur la billetterie » : la billetterie de ce lieu ne peut pas être lue ; le bouton de la fiche y mène directement.</li>
+        <li>Touchez un horaire puis « Agenda » pour l'ajouter à votre agenda, et « Réserver » pour acheter le billet.</li>
+      </ul>
+    </div>`;
+  if (!dlg.open) dlg.showModal();
+}
+
 // Notes de la presse : la note publique et un lien vers la critique (réservée aux abonnés).
 function critiques(it) {
   if (!(it.critiques || []).length) return "";
@@ -460,22 +676,7 @@ function encartBilletterie(it) {
     ? "Sa billetterie est protégée contre les robots : l'application ne peut pas lire ses créneaux."
     : "L'application ne sait pas encore lire sa billetterie.";
   return `<h3>Créneaux</h3><div class="encart-billetterie"><p>${raison}</p>
-    <a class="btn principal" href="${esc(it.billetterie.url)}" target="_blank" rel="noopener">Voir les créneaux sur la billetterie officielle</a></div>`;
-}
-
-// Une ligne par jour : 3 horaires libres ou moins sur la ligne, sinon un résumé qui déplie la grille des heures.
-function ligneJour(j) {
-  const heures = heuresAMontrer(j);
-  let detail = "";
-  if (!j.horaires.length) detail = j.resume.seances ? ` · ${texteSeances(j.resume.seances)}` : "";
-  else if (heures.length && heures.length <= MAX_HEURES_EN_LIGNE) detail = heures.map((c) => ` · ${fmtHeure(c.debut)}`).join("");
-  else if (heures.length) detail = ` · ${heures.length} horaires ${j.libres.length ? "libres" : ""}, de ${fmtHeure(heures[0].debut)} à ${fmtHeure(heures[heures.length - 1].debut)}`.replace(" ,", ",");
-  const releve = (j.resume || j.horaires[0] || {}).releve;
-  const ligne = `<span class="jour-texte">${fmtJour(j.jour)}${detail}${releve ? `<small class="releve">Relevé du ${fmtJour(releve)} à ${fmtHeure(releve)}</small>` : ""}</span>
-    <span class="dispo ${classeDispo(j.dispo)}">${esc(libelleDispo(j, "À vérifier"))}</span>`;
-  if (heures.length <= MAX_HEURES_EN_LIGNE) return `<li><div class="ligne-jour">${ligne}</div></li>`;
-  const grille = j.horaires.map((c) => `<span class="heure ${classeDispo(c.dispo)}" title="${esc(libelleDispo(c, "À vérifier"))}">${fmtHeure(c.debut)}</span>`).join("");
-  return `<li><details><summary class="ligne-jour">${ligne}</summary><div class="grille-heures">${grille}</div></details></li>`;
+    <a class="btn" href="${esc(it.billetterie.url)}" target="_blank" rel="noopener">Voir les créneaux sur la billetterie officielle</a></div>`;
 }
 
 /* ---------- Favoris ---------- */
@@ -490,7 +691,8 @@ function basculer(type, id) {
 
 /* ---------- Filtres : interface et mémorisation ---------- */
 
-const CLES_FILTRES = ["onglet", "q", "quand", "gratuit", "fermeBientot", "creneauxLibres", "enfants", "evenements", "theme", "arr", "age", "tri"];
+const CLES_FILTRES = ["onglet", "q", "quand", "gratuit", "fermeBientot", "creneauxLibres", "enfants", "evenements", "theme", "arr", "age", "tri",
+  "agendaComplets", "agendaFavoris"];
 function sauverFiltres() { localStorage.setItem("filtres", JSON.stringify(Object.fromEntries(CLES_FILTRES.map((k) => [k, etat[k]])))); }
 function chargerFiltres() { try { Object.assign(etat, JSON.parse(localStorage.getItem("filtres") || "{}")); } catch { /* ignoré */ } }
 
@@ -559,10 +761,44 @@ function brancher() {
     if (el) ouvrirFiche(el.dataset.id);
   });
   $("#fiche").addEventListener("click", (e) => {
-    if (e.target === $("#fiche")) $("#fiche").close();
+    const dlg = $("#fiche");
+    if (e.target === dlg) dlg.close();
+    const it = etat.donnees.items.find((x) => x.id === dlg.dataset.id);
     const suite = e.target.closest(".lire-suite");
     if (suite) { suite.previousElementSibling.classList.remove("replie"); suite.remove(); }
+    const jour = e.target.closest(".jour-cal");
+    if (jour) choisirJour(jour.dataset.jour);
+    const heure = e.target.closest(".detail-jour .heure");
+    if (heure) choisirHeure(heure);
+    const action = e.target.closest("[data-fiche]")?.dataset.fiche;
+    if (action === "partager") partager(it);
+    if (action === "agenda") {
+      const menu = dlg.querySelector(".menu-agenda");
+      menu.hidden = !menu.hidden;
+      e.target.closest("[data-fiche]").setAttribute("aria-expanded", String(!menu.hidden));
+      if (!menu.hidden) majMenuAgenda();
+    }
+    if (e.target.closest("[data-aide]")) ouvrirAide();
   });
+  $("#fiche").addEventListener("close", () => history.replaceState(null, "", location.pathname + location.search));
+  $("#btn-vue").addEventListener("click", () => {
+    etat.vue = etat.vue === "compacte" ? "cartes" : "compacte";
+    localStorage.setItem("vue", etat.vue);
+    afficher();
+  });
+  $("#vue-agenda").addEventListener("change", (e) => {
+    const cle = e.target.dataset.agenda;
+    if (cle) { etat[cle] = e.target.checked; afficher(); }
+  });
+  const allerAu = (e) => {
+    if (e.target.id !== "agenda-date" || !e.target.value) return;
+    const jour = document.querySelector(`#vue-agenda details[data-jour="${e.target.value}"]`);
+    if (jour) { jour.open = true; jour.scrollIntoView({ block: "start" }); }
+  };
+  $("#vue-agenda").addEventListener("input", allerAu);
+  $("#vue-agenda").addEventListener("change", allerAu);
+  $("#aide").addEventListener("click", (e) => { if (e.target === $("#aide")) $("#aide").close(); });
+  $("#btn-aide").addEventListener("click", ouvrirAide);
   $("#apropos").addEventListener("click", (e) => { if (e.target === $("#apropos")) $("#apropos").close(); });
   $("#btn-apropos").addEventListener("click", ouvrirApropos);
   $("#alerte-sources").addEventListener("click", (e) => { if (e.target.closest("[data-apropos]")) ouvrirApropos(); });
@@ -583,6 +819,8 @@ async function demarrer() {
     brancher();
     afficherAlerteSources();
     afficher();
+    const lien = location.hash.match(/^#f=(.+)$/);
+    if (lien) ouvrirFiche(decodeURIComponent(lien[1]));
   } catch (err) {
     $("#resume").textContent = "Impossible de charger les données. Vérifiez la connexion puis rechargez la page.";
     console.error(err);

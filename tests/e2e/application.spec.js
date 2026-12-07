@@ -126,36 +126,50 @@ test.describe("Fiche détaillée", () => {
     const fiche = page.locator("#fiche");
     await expect(fiche).toBeVisible();
     await expect(fiche.getByRole("heading", { name: "Kandinsky en temps réel" })).toBeVisible();
+    // Un seul grand bouton « Réserver ».
     await expect(fiche.getByRole("link", { name: "Réserver" })).toHaveAttribute("href", "https://exemple.test/pompidou");
-    // Une seule ligne par jour, quel que soit le nombre d'horaires.
-    const creneaux = fiche.locator(".liste-creneaux > li");
-    await expect(creneaux).toHaveCount(4);
-    await expect(creneaux.nth(0)).toContainText("jeu. 10 déc.");
-    await expect(creneaux.nth(0)).toContainText("Complet");
-    // 3 horaires libres ou moins : affichés sur la ligne, places restantes additionnées.
-    await expect(creneaux.nth(1).locator(".jour-texte")).toHaveText("ven. 11 déc. · 14h00 · 15h00");
-    await expect(creneaux.nth(1).locator(".dispo").first()).toHaveText("Disponible · 13 places");
-    await expect(creneaux.nth(1).locator(".grille-heures")).toHaveCount(0);
-    await expect(creneaux.nth(2)).toContainText("sam. 12 déc. · 6 séances");
-    await expect(creneaux.nth(2)).toContainText("Disponible");
+    await expect(fiche.locator(".btn.principal")).toHaveCount(1);
+    // L'essentiel en haut : prochain créneau libre.
+    await expect(fiche.locator(".essentiel")).toContainText("Prochain créneau libre : ven. 11 déc. à 14h00");
+    // Les créneaux arrivent avant la description et les informations pratiques.
+    const avant = await fiche.locator(".calendrier").evaluate((cal) =>
+      !!(cal.compareDocumentPosition(document.querySelector("#fiche .infos-pratiques")) & Node.DOCUMENT_POSITION_FOLLOWING));
+    expect(avant).toBe(true);
+
+    // Calendrier du mois : une pastille par jour, colorée selon la disponibilité.
+    const cal = fiche.locator(".calendrier");
+    await expect(cal.locator(".mois-titre")).toHaveText(["décembre 2026"]);
+    const jourCal = (n) => cal.locator(`.jour-cal[data-jour="2026-12-${n}"]`);
+    await expect(jourCal(10)).toHaveClass(/\bko\b/);
+    await expect(jourCal(11)).toHaveClass(/\bok\b/);
+    await expect(jourCal(12)).toHaveClass(/\bok\b/);
+    await expect(jourCal(14)).toHaveClass(/\bok\b/);
+    await expect(jourCal(13)).toBeDisabled(); // pas de créneau ce jour-là
+    await expect(jourCal("09")).toBeDisabled(); // jour passé
+    // Le premier jour libre est choisi d'emblée : ses horaires s'affichent dessous.
+    const detail = fiche.locator(".detail-jour");
+    await expect(jourCal(11)).toHaveAttribute("aria-pressed", "true");
+    await expect(detail.locator(".detail-titre")).toHaveText("vendredi 11 déc.");
+    await expect(detail.locator(".dispo").first()).toHaveText("Disponible · 13 places");
+    await expect(detail.locator(".heure")).toHaveText(["14h00", "15h00", "16h00"]);
+    await expect(detail.locator(".heure.ko")).toHaveText(["16h00"]);
+    // Journée complète.
+    await jourCal(10).click();
+    await expect(detail.locator(".dispo").first()).toHaveText("Complet");
+    await expect(detail).toContainText("4 séances");
     // Billetterie indisponible lors de la dernière synchro : disponibilité du relevé précédent, datée.
-    await expect(creneaux.nth(2).locator(".releve")).toHaveText("Relevé du mer. 9 déc. à 06h30");
-    await expect(creneaux.nth(1).locator(".releve")).toHaveCount(0);
-    // Plus de 3 horaires libres : résumé, puis grille des heures au toucher.
-    const lundi = creneaux.nth(3);
-    await expect(lundi.locator(".jour-texte")).toHaveText("lun. 14 déc. · 10 horaires libres, de 13h00 à 17h30");
-    await expect(lundi.locator(".dispo").first()).toHaveText("Disponible");
-    const grille = lundi.locator(".grille-heures");
-    await expect(grille).toBeHidden();
-    await lundi.locator("summary").click();
-    await expect(grille).toBeVisible();
-    await expect(grille.locator(".heure")).toHaveCount(16);
-    await expect(grille.locator(".heure.ko")).toHaveCount(6);
-    await expect(grille.locator(".heure").first()).toHaveText("10h00");
-    await expect(grille.locator(".heure.ok").first()).toHaveText("13h00");
-    await lundi.locator("summary").click();
-    await expect(grille).toBeHidden();
+    await jourCal(12).click();
+    await expect(detail).toContainText("6 séances");
+    await expect(detail.locator(".releve")).toHaveText("Relevé du mer. 9 déc. à 06h30");
+    // Journée détaillée heure par heure.
+    await jourCal(14).click();
+    await expect(detail.locator(".heure")).toHaveCount(16);
+    await expect(detail.locator(".heure.ko")).toHaveCount(6);
+    await expect(detail.locator(".heure").first()).toHaveText("10h00");
+    await expect(detail.locator(".heure.ok").first()).toHaveText("13h00");
     await expect(fiche).toContainText("Disponibilités relevées ce matin sur la billetterie officielle.");
+    // Légende et aide.
+    await expect(fiche.locator(".legende")).toContainText("Libre");
     // L'ouverture annoncée aujourd'hui n'est pas proposée : la billetterie est complète.
     await expect(fiche).not.toContainText("Prochaines ouvertures");
     await fiche.getByRole("button", { name: "Fermer" }).click();
@@ -170,6 +184,8 @@ test.describe("Fiche détaillée", () => {
     await expect(fiche).toContainText("09h00–18h00");
     await expect(fiche).toContainText("Plein tarif : 12,50 €");
     await expect(fiche.getByRole("link", { name: "Itinéraire" })).toHaveAttribute("href", /google\.com\/maps\/dir/);
+    await expect(fiche.locator(".essentiel")).toContainText("Plein tarif : 12,50 €");
+    await expect(fiche.locator(".essentiel")).toContainText("Ouvert maintenant jusqu'à 18h00");
   });
 
   test("billetterie illisible : bouton direct vers ses créneaux", async ({ page }) => {
@@ -231,9 +247,12 @@ test.describe("Favoris", () => {
 
     // « À voir » depuis la fiche, puis retrait du favori.
     await cartes(page).locator("h2").click();
-    await page.locator("#fiche").getByRole("button", { name: /Marquer « à voir »/ }).click();
-    await expect(page.locator("#fiche").getByRole("button", { name: /À voir/ })).toBeVisible();
-    await page.locator("#fiche").getByRole("button", { name: /♥ Favori/ }).click();
+    const fiche = page.locator("#fiche");
+    await expect(fiche.getByRole("button", { name: "Favori" })).toHaveAttribute("aria-pressed", "true");
+    await fiche.getByRole("button", { name: "À voir" }).click();
+    await expect(fiche.getByRole("button", { name: "À voir" })).toHaveAttribute("aria-pressed", "true");
+    await fiche.getByRole("button", { name: "Favori" }).click();
+    await expect(fiche.getByRole("button", { name: "Favori" })).toHaveAttribute("aria-pressed", "false");
     await page.locator("#fiche").getByRole("button", { name: "Fermer" }).click();
     await expect(resume(page)).toHaveText("1 favori"); // reste dans la liste grâce à « à voir »
   });
@@ -256,38 +275,64 @@ test.describe("Onglet Enfants", () => {
 });
 
 test.describe("Onglet Agenda", () => {
+  const jour = (page, titre) => page.locator(`#vue-agenda details:has(> summary:text-is("${titre}")) ul`);
+
   test("regroupe par jour créneaux, ouvertures et derniers jours", async ({ page }) => {
     await ouvrir(page);
     await onglet(page, "agenda").click();
     const agenda = page.locator("#vue-agenda");
-    await expect(agenda.locator("h3").first()).toHaveText("Aujourd'hui");
-    const jour = (titre) => agenda.locator(`h3:text-is("${titre}") + ul`);
-    await expect(jour("Aujourd'hui")).toContainText("Kandinsky en temps réel");
-    await expect(jour("Aujourd'hui")).toContainText("Complet");
+    await expect(agenda.locator("summary").first()).toHaveText("Aujourd'hui");
+    // Jours complets masqués par défaut (reste l'ouverture de l'exposition).
+    await expect(jour(page, "Aujourd'hui")).not.toContainText("Complet");
+    await expect(jour(page, "Aujourd'hui")).toContainText("Ouverture");
     // Une ligne par fiche et par jour, avec les horaires libres.
-    const kandinskyDemain = jour("Demain").locator("li", { hasText: "Kandinsky en temps réel" });
+    const kandinskyDemain = jour(page, "Demain").locator("li", { hasText: "Kandinsky en temps réel" });
     await expect(kandinskyDemain).toHaveCount(1);
     await expect(kandinskyDemain.locator(".quand")).toHaveText("14h00 · 15h00");
     await expect(kandinskyDemain.locator(".dispo")).toHaveText("Disponible · 13 places");
-    await expect(jour("lundi 14 déc.").locator("li", { hasText: "Kandinsky" }).locator(".quand")).toHaveText("10 horaires");
-    await expect(jour("samedi 12 déc.")).toContainText("Disponible");
-    await expect(jour("samedi 12 déc.")).toContainText("Conférence sur Monet");
-    await expect(jour("dimanche 13 déc.")).toContainText("14h00");
-    await expect(jour("dimanche 13 déc.")).toContainText("Voir billetterie");
-    await expect(jour("mardi 15 déc.").locator("li", { hasText: "Monet, les Nymphéas" })).toContainText("Dernier jour");
+    await expect(jour(page, "lundi 14 déc.").locator("li", { hasText: "Kandinsky" }).locator(".quand")).toHaveText("10 horaires");
+    await expect(jour(page, "samedi 12 déc.")).toContainText("Disponible");
+    await expect(jour(page, "samedi 12 déc.")).toContainText("Conférence sur Monet");
+    await expect(jour(page, "dimanche 13 déc.")).toContainText("14h00");
+    await expect(jour(page, "dimanche 13 déc.")).toContainText("Voir billetterie");
+    await expect(jour(page, "mardi 15 déc.").locator("li", { hasText: "Monet, les Nymphéas" })).toContainText("Dernier jour");
 
     await agenda.locator("li", { hasText: "Atelier modelage" }).click();
     await expect(page.locator("#fiche").getByRole("heading", { name: "Atelier modelage" })).toBeVisible();
   });
 
-  test("« Créneaux libres » masque les jours complets", async ({ page }) => {
+  test("jours complets sur demande, journées repliables", async ({ page }) => {
     await ouvrir(page);
     await onglet(page, "agenda").click();
+    await page.getByLabel("Afficher les jours complets").check();
+    await expect(jour(page, "Aujourd'hui")).toContainText("Complet");
+    await expect(jour(page, "Aujourd'hui")).toContainText("4 séances");
+    await page.locator('#vue-agenda summary:text-is("Demain")').click();
+    await expect(jour(page, "Demain")).toBeHidden();
+  });
+
+  test("« Créneaux libres » masque aussi les jours complets", async ({ page }) => {
+    await ouvrir(page);
+    await onglet(page, "agenda").click();
+    await page.getByLabel("Afficher les jours complets").check();
     await puce(page, "Créneaux libres").click();
     const agenda = page.locator("#vue-agenda");
-    await expect(agenda.locator(`h3:text-is("Aujourd'hui") + ul`)).not.toContainText("séances");
+    await expect(jour(page, "Aujourd'hui")).not.toContainText("séances");
     await expect(agenda.locator(".dispo", { hasText: "Complet" })).toHaveCount(0);
-    await expect(agenda.locator(`h3:text-is("Demain") + ul`)).toContainText("Kandinsky en temps réel");
+    await expect(jour(page, "Demain")).toContainText("Kandinsky en temps réel");
+  });
+
+  test("filtre « Mes favoris » et saut à une date", async ({ page }) => {
+    await ouvrir(page);
+    await onglet(page, "enfants").click();
+    await carteNommee(page, "Atelier modelage").getByRole("button", { name: "Favori" }).click();
+    await onglet(page, "agenda").click();
+    await page.getByLabel("Mes favoris seulement").check();
+    const agenda = page.locator("#vue-agenda");
+    await expect(agenda.locator("li")).toHaveText([/Atelier modelage/]);
+    await page.getByLabel("Mes favoris seulement").uncheck();
+    await page.getByLabel("Aller au").fill("2026-12-15");
+    await expect(page.locator('#vue-agenda summary:text-is("mardi 15 déc.")')).toBeInViewport();
   });
 });
 
@@ -376,5 +421,133 @@ test.describe("Sources et informations", () => {
     for (const texte of ["Aujourd'hui", "Dans 48 h", "Gratuit", "Ferme bientôt", "Créneaux libres"]) {
       await expect(puce(page, texte)).toBeInViewport({ ratio: 1 });
     }
+  });
+});
+
+test.describe("Confort sur téléphone", () => {
+  test("vue compacte par défaut sur téléphone, grandes cartes sur ordinateur, choix mémorisé", async ({ page }, info) => {
+    await ouvrir(page);
+    const telephone = info.project.name === "telephone";
+    const liste = page.locator("#vue-liste");
+    const bouton = page.locator("#btn-vue");
+    if (telephone) {
+      await expect(liste).toHaveClass(/compacte/);
+      await expect(bouton).toHaveAttribute("aria-pressed", "true");
+      // Au moins 4 fiches visibles d'un coup.
+      for (let i = 0; i < 4; i++) await expect(cartes(page).nth(i)).toBeInViewport();
+    } else {
+      await expect(liste).not.toHaveClass(/compacte/);
+    }
+    await bouton.click();
+    await expect(liste).toHaveClass(telephone ? /^(?!.*compacte)/ : /compacte/);
+    await page.reload();
+    await expect(liste).toHaveClass(telephone ? /^(?!.*compacte)/ : /compacte/);
+  });
+
+  test("icônes dessinées : pas d'emoji dans la barre des onglets", async ({ page }) => {
+    await ouvrir(page);
+    await expect(page.locator(".onglets svg")).toHaveCount(5);
+    const texte = await page.locator(".onglets").innerText();
+    expect(texte).not.toMatch(/\p{Extended_Pictographic}/u);
+  });
+
+  test("mode sombre automatique", async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "dark" });
+    await ouvrir(page);
+    const fond = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    const [r, g, b] = fond.match(/\d+/g).map(Number);
+    expect(r + g + b).toBeLessThan(150);
+    const carteFond = await cartes(page).first().evaluate((e) => getComputedStyle(e).backgroundColor);
+    expect(carteFond).not.toBe("rgb(255, 255, 255)");
+  });
+});
+
+test.describe("Partager et ajouter à l'agenda", () => {
+  test("partager une fiche : titre, lieu, lien direct et lien officiel", async ({ page }) => {
+    await page.addInitScript(() => {
+      window.__partages = [];
+      navigator.share = (d) => { window.__partages.push(d); return Promise.resolve(); };
+    });
+    await ouvrir(page);
+    await carteNommee(page, "Monet, les Nymphéas").locator("h2").click();
+    await page.locator("#fiche").getByRole("button", { name: "Partager" }).click();
+    const partages = await page.evaluate(() => window.__partages);
+    expect(partages).toHaveLength(1);
+    expect(partages[0].title).toBe("Monet, les Nymphéas");
+    expect(partages[0].text).toContain("Musée de l'Orangerie");
+    expect(partages[0].text).toContain("Jusqu'au 15 déc. 2026");
+    expect(partages[0].text).toContain("https://exemple.test/monet");
+    expect(partages[0].url).toMatch(/#f=t%3Amonet$/);
+  });
+
+  test("sans partage natif, le lien est copié", async ({ page, context }, info) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.addInitScript(() => { Object.defineProperty(navigator, "share", { value: undefined }); });
+    await ouvrir(page);
+    await carteNommee(page, "Monet, les Nymphéas").locator("h2").click();
+    await page.locator("#fiche").getByRole("button", { name: "Partager" }).click();
+    await expect(page.locator("#message")).toHaveText("Lien copié : collez-le dans un message.");
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("#f=t%3Amonet");
+  });
+
+  test("un lien direct ouvre la fiche", async ({ page }) => {
+    await page.clock.setFixedTime(MAINTENANT);
+    await page.route("**/data/expos.json*", (route) => route.fulfill({ path: DONNEES }));
+    await page.goto("/#f=t%3Aphoto");
+    await expect(page.locator("#fiche").getByRole("heading", { name: "Photographies du Nord" })).toBeVisible();
+    await page.locator("#fiche").getByRole("button", { name: "Fermer" }).click();
+    await expect(page).not.toHaveURL(/#f=/);
+  });
+
+  test("ajouter le créneau choisi à son agenda (fichier .ics et Google Agenda)", async ({ page }) => {
+    await ouvrir(page);
+    await carteNommee(page, "Kandinsky en temps réel").locator("h2").click();
+    const fiche = page.locator("#fiche");
+    await fiche.locator('.jour-cal[data-jour="2026-12-14"]').click();
+    await fiche.locator(".detail-jour .heure", { hasText: "15h30" }).click();
+    await expect(fiche.locator(".detail-jour .heure.choisie")).toHaveText("15h30");
+    await fiche.getByRole("button", { name: "Agenda" }).click();
+    const menu = fiche.locator(".menu-agenda");
+    await expect(menu).toContainText("lun. 14 déc. à 15h30");
+    const google = menu.getByRole("link", { name: "Google Agenda" });
+    await expect(google).toHaveAttribute("href", /calendar\.google\.com.*dates=20261214T153000%2F20261214T170000.*ctz=Europe%2FParis/);
+    const [telechargement] = await Promise.all([
+      page.waitForEvent("download"),
+      menu.getByRole("link", { name: "Agenda du téléphone" }).click(),
+    ]);
+    const ics = fs.readFileSync(await telechargement.path(), "utf-8");
+    expect(ics).toContain("BEGIN:VEVENT");
+    expect(ics).toContain("DTSTART;TZID=Europe/Paris:20261214T153000");
+    expect(ics).toContain("DTEND;TZID=Europe/Paris:20261214T170000");
+    expect(ics).toContain("SUMMARY:Kandinsky en temps réel");
+    expect(ics).toContain("https://exemple.test/pompidou");
+  });
+
+  test("sans créneau choisi : la prochaine ouverture, avec son heure de fin", async ({ page }) => {
+    await ouvrir(page);
+    await carteNommee(page, "Photographies du Nord").locator("h2").click();
+    const fiche = page.locator("#fiche");
+    await fiche.getByRole("button", { name: "Agenda" }).click();
+    await expect(fiche.locator(".menu-agenda")).toContainText("ven. 11 déc. à 10h00");
+    await expect(fiche.locator(".menu-agenda").getByRole("link", { name: "Google Agenda" }))
+      .toHaveAttribute("href", /dates=20261211T100000%2F20261211T180000/);
+  });
+});
+
+test.describe("Aide", () => {
+  test("installer l'application et lire les créneaux", async ({ page }) => {
+    await ouvrir(page);
+    await page.getByRole("button", { name: "Aide" }).click();
+    const aide = page.locator("#aide");
+    await expect(aide).toBeVisible();
+    await expect(aide).toContainText("Sur l'écran d'accueil"); // iPhone
+    await expect(aide).toContainText("Installer l'application"); // Android
+    await expect(aide).toContainText("Relevé du");
+    await aide.getByRole("button", { name: "Fermer" }).click();
+    await expect(aide).toBeHidden();
+    // Depuis la légende du calendrier d'une fiche.
+    await carteNommee(page, "Kandinsky en temps réel").locator("h2").click();
+    await page.locator("#fiche").getByRole("button", { name: "Comment lire les créneaux ?" }).click();
+    await expect(aide).toBeVisible();
   });
 });

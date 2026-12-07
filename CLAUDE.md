@@ -136,6 +136,16 @@ jours ou semaines). Une **section enfants** liste les ateliers et visites pour e
   « Détails » → fenêtre « À propos » (bouton ⓘ de l'en-tête : heure de mise à jour, état des sources, licences
   ODbL/OSM, crédits photo) ; descriptions longues repliées (« Lire la suite ») ; crédit photo dans la fiche ;
   puces de filtre sur plusieurs lignes ; en-tête non collant sur téléphone ; puce « + Rencontres, visites ».
+- Vague 2 (2026-12-07) : vue compacte (`#btn-vue`, `localStorage.vue`, compacte par défaut sous 600 px) ; fiche
+  « l'essentiel d'abord » (`.essentiel` : dates, état ou prochain créneau libre, prix ; rangée d'actions Favori /
+  À voir / Partager / Agenda / Itinéraire ; un seul grand « Réserver » ; créneaux avant description et
+  `.infos-pratiques`) ; créneaux en **calendrier du mois** (`.jour-cal` colorés, jour touché → `.detail-jour` avec
+  la grille des horaires, horaire touché = créneau choisi) ; « Agenda » : fichier `.ics` (TZID Europe/Paris, 90 min
+  si fin inconnue) et lien Google Agenda ; « Partager » : `navigator.share`, sinon lien copié ; lien direct
+  `#f=<id>` ouvre la fiche ; agenda : jours complets masqués par défaut, journées repliables (`details`),
+  « Mes favoris seulement », « Aller au » ; aide `#aide` (bouton « ? » : installer l'application, lire les
+  créneaux) ; icônes SVG dessinées (plus d'emoji dans la barre d'onglets) ; mode sombre automatique
+  (variables CSS sous `prefers-color-scheme: dark`).
 - Créneaux (fiche et agenda, 2026-12-06) : une ligne par jour ; ≤ 3 horaires libres affichés sur la ligne, sinon
   résumé « N horaires libres, de … à … » qui déplie une grille des heures. « Créneaux libres » masque les jours
   complets dans l'agenda ; une ouverture de l'agenda officiel n'est pas proposée un jour complet en billetterie.
