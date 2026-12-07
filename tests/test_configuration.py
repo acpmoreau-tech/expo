@@ -86,3 +86,24 @@ class ConfigurationCritiques(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ConfigurationLieux(unittest.TestCase):
+    """Thème par défaut des lieux (fiches sans thème reconnu) : chaque motif vise un lieu de la liste blanche
+    et ne donne que des thèmes connus de l'application."""
+
+    THEMES = {"Art contemporain", "Photo", "Peinture", "Sculpture", "Histoire", "Sciences", "Design", "Mode",
+              "Architecture", "Immersif", "Street-art", "Musique", "Arts du monde"}
+
+    def test_themes_par_lieu(self):
+        from expo_sync.model import fold
+        config = json.loads((RACINE / "config" / "lieux.json").read_text(encoding="utf-8"))
+        lieux = [fold(l) for l in config["lieux"]]
+        themes = {k: v for k, v in config["themes"].items() if not k.startswith("_")}
+        for lieu in ("orsay", "orangerie", "bourdelle", "zadkine", "philharmonie", "arts decoratifs", "air et de l'espace",
+                     "museum", "monde arabe", "bourse de commerce", "palais de tokyo", "jeu de paume", "carnavalet"):
+            self.assertIn(lieu, themes, lieu)
+        for motif, valeurs in themes.items():
+            self.assertEqual(motif, fold(motif), "motif en minuscules sans accents")
+            self.assertTrue(any(motif in l or l in motif for l in lieux), f"{motif} : aucun lieu de la liste blanche")
+            self.assertTrue(valeurs and set(valeurs) <= self.THEMES, motif)

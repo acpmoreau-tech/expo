@@ -12,6 +12,8 @@
     {"id": "t:photo", "titre": "Photographies du Nord", "type": "Exposition", "lieu": "Maison européenne de la photographie",
      "debut": "2026-11-01", "fin": "2027-03-01", "themes": ["Photo"], "prix": "Gratuit",
      "arrondissement": "75004", "lat": 48.8551, "lon": 2.3590,
+     "description": "Une grande exposition consacrée aux photographes des pays nordiques, des pionniers du XIXe siècle aux artistes d'aujourd'hui. Paysages, portraits, scènes de la vie quotidienne : plus de deux cents tirages, dont beaucoup sont montrés pour la première fois en France. Le parcours se termine par une salle consacrée aux jeunes photographes, avec des projections et un espace de lecture ouvert à tous les visiteurs.",
+     "credit": "© Maison européenne de la photographie",
      "critiques": [{"source": "Télérama", "note": 4, "sur": 5, "url": "https://exemple.test/critique-photo"}],
      "ouvertures": [["2026-12-11T10:00", "2026-12-11T18:00"]]},
     {"id": "t:pompidou", "titre": "Kandinsky en temps réel", "type": "Exposition", "lieu": "Centre Pompidou",

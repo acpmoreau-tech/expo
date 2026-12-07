@@ -41,6 +41,8 @@ class Item:
     creneaux_temps_reel: bool = False
     billetterie: dict | None = None  # {"url", "raison"} quand les créneaux ne peuvent pas être lus
     critiques: list[dict] = field(default_factory=list)  # notes de la presse : {"source", "note", "sur", "url"}
+    credit: str = ""  # crédit de la photo
+    masque: bool = False  # billet général du lieu, déjà recopié sur ses expositions : pas de fiche à part
 
 
 @dataclass

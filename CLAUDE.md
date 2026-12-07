@@ -103,11 +103,20 @@ jours ou semaines). Une **section enfants** liste les ateliers et visites pour e
   proche + titre proche (ou mêmes mots) + périodes qui se recouvrent → `Item.critiques` [{source, note, sur, url}],
   exporté `critiques`. L'application affiche le badge « Télérama ★★★★☆ », la note dans la fiche avec le lien
   « Lire la critique sur Télérama », et le tri « Mieux notées (presse) ». Pas envoyé à Notion.
+- `rangement.py` (2026-12-07, vague 1 du bilan) : après la collecte, `ranger()` requalifie les fiches
+  « Exposition » dont le titre est une activité (atelier, visite, conférence, nocturne, stage, « Billet… ») en
+  Atelier/Visite enfants ou Activité famille (si public enfants) sinon « Événement » (sauf « Atelier des Lumières »),
+  unifie l'orthographe des lieux (la plus fréquente), corrige `751xx` → `750xx`, donne le thème par défaut du lieu
+  (`config/lieux.json`, rubrique `themes`, motifs en minuscules sans accents) aux fiches sans thème ou « Autre »,
+  retire les lignes publicitaires des descriptions. Thèmes open data reconnus par expressions régulières à mots
+  entiers (« art moderne » n'est plus « Mode »). `Item.credit` = crédit photo open data (`cover_credit`).
+  `Item.masque` : billet général (titre « Billet… »/« Entrée… ») déjà recopié sur les expos du lieu → pas exporté.
 - `notion.py` : synchro vers Notion (API `Notion-Version: 2022-06-28`, ~3 req/s). Upsert par la colonne
   « ID source » ; n'écrit que ce qui change (empreintes dans `data/etat.json`, commité par le workflow).
   **Ne modifie jamais** les champs personnels « Favori », « À voir », « Note perso ».
-  Archive les créneaux passés et les expositions terminées depuis > 7 jours (sauf favoris). Ne reçoit que le
-  résumé par jour des créneaux sur 14 jours (pas le détail horaire ni les places : pas de colonne « Places »).
+  Archive les expositions terminées depuis > 7 jours (sauf favoris). **Depuis le 2026-12-07, seules les
+  expositions vont dans Notion** (décision de l'utilisateur) : la base Créneaux n'est plus touchée (ni écrite ni
+  archivée) ; ne pas la supprimer sans accord.
 - `alerts.py` : récapitulatif e-mail (favoris qui ferment à J-7 et J-1, créneaux libres sur favoris à 7 jours,
   nouveautés — sauf au tout premier passage, sources en erreur).
 - `export.py` : écrit `site/data/expos.json` (export compact pour l'application web, heures murales Paris
@@ -123,6 +132,10 @@ jours ou semaines). Une **section enfants** liste les ateliers et visites pour e
   réseau d'abord), `manifest.webmanifest` + `icons/` (PWA installable), Leaflet 1.9.4 copié dans `vendor/leaflet/`,
   `_headers` (noindex, pas de cache sur `data/`).
 - Onglets Expos / Enfants / Carte / Agenda / Favoris ; filtres mémorisés dans `localStorage`.
+- Vague 1 (2026-12-07) : bandeau « N sources n'ont pas pu être lues ce matin » (champ `erreurs` de l'export) avec
+  « Détails » → fenêtre « À propos » (bouton ⓘ de l'en-tête : heure de mise à jour, état des sources, licences
+  ODbL/OSM, crédits photo) ; descriptions longues repliées (« Lire la suite ») ; crédit photo dans la fiche ;
+  puces de filtre sur plusieurs lignes ; en-tête non collant sur téléphone ; puce « + Rencontres, visites ».
 - Créneaux (fiche et agenda, 2026-12-06) : une ligne par jour ; ≤ 3 horaires libres affichés sur la ligne, sinon
   résumé « N horaires libres, de … à … » qui déplie une grille des heures. « Créneaux libres » masque les jours
   complets dans l'agenda ; une ouverture de l'agenda officiel n'est pas proposée un jour complet en billetterie.

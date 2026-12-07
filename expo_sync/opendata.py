@@ -16,18 +16,20 @@ WHERE = (
     ')'
 )
 
+# Thèmes reconnus dans les étiquettes et le titre (expressions rationnelles, sur un texte sans accents ;
+# « mode » en mot entier pour ne pas prendre « art moderne » pour de la mode).
 THEMES = [
-    ("Art contemporain", ["art contemporain"]),
-    ("Photo", ["photo"]),
-    ("Peinture", ["peinture", "beaux-arts", "peintre"]),
-    ("Sculpture", ["sculpt"]),
-    ("Histoire", ["histoire", "patrimoine", "archeolog"]),
-    ("Sciences", ["science", "nature", "technolog"]),
-    ("Design", ["design", "arts decoratifs"]),
-    ("Mode", ["mode", "couture"]),
-    ("Architecture", ["architecture", "urbanisme"]),
-    ("Immersif", ["immersi", "numerique"]),
-    ("Street-art", ["street", "graffiti"]),
+    ("Art contemporain", [r"art contemporain"]),
+    ("Photo", [r"\bphoto"]),
+    ("Peinture", [r"\bpeinture", r"beaux-arts", r"\bpeintre"]),
+    ("Sculpture", [r"\bsculpt"]),
+    ("Histoire", [r"\bhistoire", r"\bpatrimoine", r"\barcheolog"]),
+    ("Sciences", [r"\bscience", r"\bnature", r"\btechnolog"]),
+    ("Design", [r"\bdesign", r"arts decoratifs"]),
+    ("Mode", [r"\bmode\b", r"\bcouture"]),
+    ("Architecture", [r"\barchitecture", r"\burbanisme"]),
+    ("Immersif", [r"\bimmersi", r"\bnumerique"]),
+    ("Street-art", [r"\bstreet", r"\bgraffiti"]),
 ]
 
 RESERVATION = {"obligatoire": "Obligatoire", "conseillée": "Conseillée", "non": "Sans réservation"}
@@ -77,7 +79,7 @@ def _age_min(text: str) -> int | None:
 
 def _themes(tags: str, title: str) -> list[str]:
     hay = fold(f"{tags} {title}")
-    found = [name for name, keys in THEMES if any(k in hay for k in keys)]
+    found = [name for name, motifs in THEMES if any(re.search(m, hay) for m in motifs)]
     return found or ["Autre"]
 
 
@@ -133,6 +135,7 @@ def normalise(rec: dict, lieux: list[str]) -> Item | None:
         lon=latlon.get("lon"),
         description=strip_html(rec.get("lead_text") or rec.get("description")),
         image=rec.get("cover_url") or None,
+        credit=strip_html(rec.get("cover_credit"), 120),
     )
 
 

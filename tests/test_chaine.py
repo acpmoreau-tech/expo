@@ -111,6 +111,45 @@ def enregistrements_opendata() -> list[dict]:
             "date_start": _utc(_jour(-60)), "date_end": _utc(_jour(50)), "price_type": "payant",
             "access_type": "conseillée", "url": "https://www.musee-orsay.test/cassatt",
         },
+        {  # Atelier étiqueté « Expo » par l'open data (sans public enfants) : un événement, pas une exposition
+            "id": "1011", "title": "Pull d'artiste : atelier textile autour de l'exposition « L’étoffe de l’artiste »",
+            "qfap_tags": "Expo", "audience": "Public adultes.", "address_name": "Musée Bourdelle",
+            "address_zipcode": "75015", "date_start": _utc(_jour(-10)), "date_end": _utc(_jour(40)),
+            "price_type": "payant", "occurrences": ";".join(_occ(_jour(i), "14:00", "16:00") for i in range(1, 7)),
+        },
+        {  # Atelier en famille étiqueté « Expo » : rangé avec les activités enfants
+            "id": "1012", "title": "Styliste en herbe : atelier textile en famille autour de l'exposition « L’étoffe de l’artiste »",
+            "qfap_tags": "Expo", "audience": "Public enfants et adultes. À partir de 4 ans.",
+            "address_name": "Musée Bourdelle", "address_zipcode": "75015", "date_start": _utc(_jour(-10)),
+            "date_end": _utc(_jour(40)), "price_type": "payant",
+        },
+        {  # « art moderne » n'est pas de la mode ; sans mot-clé, le thème vient du lieu (Orsay : Peinture)
+            "id": "1013", "title": "Le cirque, fabrique de l'art moderne", "qfap_tags": "Expo",
+            "address_name": "Musée d'Orsay", "address_zipcode": "75007", "cover_credit": "© Musée d'Orsay",
+            "date_start": _utc(_jour(-20)), "date_end": _utc(_jour(80)), "price_type": "payant",
+        },
+        {  # Code postal 75116 : c'est le 16e arrondissement
+            "id": "1014", "title": "Toi et ta bande", "qfap_tags": "Expo", "address_name": "Palais de Tokyo",
+            "address_zipcode": "75116", "date_start": _utc(_jour(-20)), "date_end": _utc(_jour(80)),
+            "price_type": "payant",
+        },
+        {  # Même lieu écrit de deux façons (tiret simple, minuscule) : un seul nom dans l'application
+            "id": "1015", "title": "Le monde selon Penn", "qfap_tags": "Expo",
+            "address_name": "Bourse de commerce - Pinault Collection", "address_zipcode": "75001",
+            "date_start": _utc(_jour(-20)), "date_end": _utc(_jour(80)), "price_type": "payant",
+        },
+        {  # Description avec une phrase publicitaire, retirée
+            "id": "1016", "title": "Remember Me", "qfap_tags": "Expo",
+            "address_name": "Bourse de Commerce — Pinault Collection", "address_zipcode": "75001",
+            "date_start": _utc(_jour(-20)), "date_end": _utc(_jour(80)), "price_type": "payant",
+            "lead_text": "Une exposition de photographies.<br>Devenez membre : avec la carte Membership (Solo 39€) "
+                         "profitez d'un accès illimité !<br>Plein tarif 15€.",
+        },
+        {  # « Atelier des Lumières » est un lieu, pas un atelier : reste une exposition
+            "id": "1017", "title": "Planète Océan, immersion à l'Atelier des Lumières", "qfap_tags": "Expo",
+            "address_name": "Bourse de Commerce — Pinault Collection", "address_zipcode": "75001",
+            "date_start": _utc(_jour(-20)), "date_end": _utc(_jour(80)), "price_type": "payant",
+        },
         {  # Lieu hors liste blanche : ignoré
             "id": "1004", "title": "Expo d'une galerie inconnue", "qfap_tags": "Expo",
             "address_name": "Galerie du coin", "date_start": _utc(_jour(-5)), "date_end": _utc(_jour(30)),
@@ -264,7 +303,9 @@ class ChaineComplete(unittest.TestCase):
         (self.racine / "data").mkdir()  # comme dans le dépôt
         (self.racine / "config" / "lieux.json").write_text(json.dumps(
             {"lieux": ["Musée d'Orsay", "Orangerie", "Musée Bourdelle", "Petit Palais", "Centre Pompidou", "Arts décoratifs",
-                       "Grand Palais"]}), encoding="utf-8")
+                       "Grand Palais", "Palais de Tokyo", "Bourse de Commerce"],
+             "themes": {"orsay": ["Peinture"], "palais de tokyo": ["Art contemporain"],
+                        "bourse de commerce": ["Art contemporain"]}}), encoding="utf-8")
         (self.racine / "config" / "billetteries.json").write_text(json.dumps({"secutix": [
             {"nom": "Centre Pompidou", "base": POMPIDOU, "catalogue": "/list/otherProducts", "lieu": "Centre Pompidou",
              "actif": True, "billet_general": "Kandinsky", "exclure": ["anniversaire", "château de brest"]},
@@ -469,9 +510,29 @@ class ChaineComplete(unittest.TestCase):
         entree_orsay = "seetickets:billetterie.test-orsay.fr:100"
         atelier_orsay = "seetickets:billetterie.test-orsay.fr:300"
         visite_orsay = "seetickets:billetterie.test-orsay.fr:400"
+        # Le billet général d'Orsay (« Entrée horodatée ») donne ses créneaux à l'exposition du lieu et n'est pas
+        # affiché comme une exposition ; Kandinsky, billet général au titre d'exposition, reste une fiche.
         self.assertEqual(set(par_id), {"qfap:1001", "qfap:1002", "qfap:1003", "qfap:1006", "qfap:1007",
-                                       "qfap:1008", "qfap:1009", "qfap:1010", kandinsky, visite_mad,
-                                       entree_orsay, atelier_orsay, visite_orsay})
+                                       "qfap:1008", "qfap:1009", "qfap:1010", "qfap:1011", "qfap:1012",
+                                       "qfap:1013", "qfap:1014", "qfap:1015", "qfap:1016", "qfap:1017",
+                                       kandinsky, visite_mad, atelier_orsay, visite_orsay})
+        self.assertNotIn(entree_orsay, {c["item"] for c in d["creneaux"]})
+
+        # Rangement : ateliers étiquetés « Expo » remis à leur place, « Atelier des Lumières » laissé en exposition.
+        self.assertEqual(par_id["qfap:1011"]["type"], "Événement")
+        self.assertEqual((par_id["qfap:1012"]["type"], par_id["qfap:1012"]["enfants"], par_id["qfap:1012"]["ageMin"]),
+                         ("Atelier enfants", True, 4))
+        self.assertEqual(par_id["qfap:1017"]["type"], "Exposition")
+        # Thèmes : « art moderne » n'est pas « Mode » ; à défaut de mot-clé, thème du lieu.
+        self.assertEqual(par_id["qfap:1013"]["themes"], ["Peinture"])
+        self.assertEqual(par_id["qfap:1013"]["credit"], "© Musée d'Orsay")  # crédit photo
+        self.assertEqual(par_id["qfap:1014"]["themes"], ["Art contemporain"])
+        self.assertEqual(par_id["qfap:1007"]["themes"], ["Mode"])
+        # Arrondissement : 75116 compté comme le 16e ; un seul nom pour un même lieu.
+        self.assertEqual(par_id["qfap:1014"]["arrondissement"], "75016")
+        self.assertEqual(par_id["qfap:1015"]["lieu"], par_id["qfap:1016"]["lieu"])
+        # Phrase publicitaire retirée de la description, le reste gardé.
+        self.assertEqual(par_id["qfap:1016"]["description"], "Une exposition de photographies.\nPlein tarif 15€.")
 
         expo = par_id["qfap:1001"]
         self.assertEqual(expo["titre"], "Les Nymphéas revisités")  # HTML retiré
@@ -534,9 +595,7 @@ class ChaineComplete(unittest.TestCase):
             (_jour(5).isoformat(), "Peu de places", 40)])
         # See Tickets (Orsay) : jours complets, heures des 30 prochains jours, résumé au-delà ;
         # billet général recopié sur l'exposition du lieu ; ateliers enfants trouvés dans une sous-rubrique.
-        self.assertEqual((par_id[entree_orsay]["titre"], par_id[entree_orsay]["type"]), ("Entrée horodatée au musée d'Orsay", "Exposition"))
-        self.assertEqual(par_id[entree_orsay]["image"], "https://statics.test/100.png")
-        for cible in (entree_orsay, "qfap:1010"):
+        for cible in ("qfap:1010",):
             self.assertEqual([c[1:3] for c in creneaux if c[0] == cible], [
                 (_jour(1).isoformat(), "Complet"), (f"{_jour(2)}T09:30", "Disponible"),
                 (f"{_jour(2)}T10:00", "Complet"), (_jour(40).isoformat(), "Disponible")], cible)
@@ -623,32 +682,23 @@ class ChaineComplete(unittest.TestCase):
     def test_synchro_notion_complete_puis_idempotente(self):
         env = {"NOTION_TOKEN": "jeton-de-test", "GMAIL_USER": "moi@exemple.test", "GMAIL_APP_PASSWORD": "x"}
         sortie = self.lancer(env=env)
-        self.assertIn("Notion expositions : 13 créées", sortie)
+        self.assertIn("Notion expositions : 19 créées", sortie)
         expos = self.notion.actives(principal.DB_EXPOS)
-        creneaux = self.notion.actives(principal.DB_CRENEAUX)
-        self.assertEqual(len(expos), 13)
-        # Notion reçoit le résumé par jour (14 jours) : ni le détail heure par heure, ni les jours lointains.
-        ids_creneaux = {id_source(c) for c in creneaux}
-        kandinsky = "secutix:billetterie.test-pompidou.fr:501"
-        self.assertTrue({f"{kandinsky}@{_jour(n):%Y%m%d}" for n in (0, 2, 4)} <= ids_creneaux)
-        self.assertNotIn(f"{kandinsky}@{_jour(20):%Y%m%d}", ids_creneaux)
-        self.assertFalse(any(re.search(r"(secutix|mad|seetickets):.*T\d{4}$", i) for i in ids_creneaux), ids_creneaux)
-        self.assertIn(f"qfap:1007@{_jour(1):%Y%m%d}", ids_creneaux)  # MAD : résumé du jour
-        # Créneaux reliés à leur exposition ; le créneau d'hier n'est pas envoyé.
-        page_par_rid = {id_source(p): p["id"] for p in expos}
-        for c in creneaux:
-            rid_expo = id_source(c).split("@")[0]
-            self.assertEqual(c["properties"]["Exposition"]["relation"], [{"id": page_par_rid[rid_expo]}])
-        self.assertNotIn(f"{_jour(-1):%Y%m%d}", " ".join(id_source(c) for c in creneaux))
+        self.assertEqual(len(expos), 19)
+        # Notion ne reçoit plus que les expositions (décision du 2026-12-07) : la base Créneaux n'est plus touchée.
+        self.assertEqual(self.notion.actives(principal.DB_CRENEAUX), [])
+        self.assertFalse(any(principal.DB_CRENEAUX in chemin for _, chemin, _ in self.notion.appels))
+        # Le billet général masqué dans l'application n'est pas non plus envoyé à Notion.
+        self.assertNotIn("seetickets:billetterie.test-orsay.fr:100", {id_source(p) for p in expos})
         etat = json.loads((self.racine / "data" / "etat.json").read_text(encoding="utf-8"))
-        self.assertEqual(len(etat["expos"]), 13)
+        self.assertEqual(len(etat["expos"]), 19)
         # Premier passage : pas de liste de « nouveautés » envoyée par e-mail.
         self.assertFalse(any("Nouvelles" in texte for _, texte, _ in self.emails))
 
         # Deuxième passage identique : aucune écriture.
         self.notion.appels.clear()
         sortie = self.lancer(env=env)
-        self.assertIn("0 créées, 0 mises à jour, 13 inchangées", sortie)
+        self.assertIn("0 créées, 0 mises à jour, 19 inchangées", sortie)
         self.assertEqual([a for a in self.notion.appels if not a[1].endswith("/query")], [])
 
     def test_champs_personnels_jamais_modifies_et_alertes(self):
@@ -691,7 +741,8 @@ class ChaineComplete(unittest.TestCase):
         self.assertEqual(expo["properties"]["Description"]["rich_text"][0]["text"]["content"], "Nouveau texte.")
         self.assertTrue(self.notion.pages[ancienne]["archived"])
         self.assertFalse(self.notion.pages[gardee]["archived"])
-        self.assertTrue(self.notion.pages[creneau_passe]["archived"])
+        # Base Créneaux laissée telle quelle : plus de mise à jour ni d'archivage.
+        self.assertFalse(self.notion.pages[creneau_passe]["archived"])
 
         self.assertEqual(len(self.emails), 1)
         sujet, texte, dest = self.emails[0]

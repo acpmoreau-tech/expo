@@ -1,15 +1,20 @@
 // Parcours de l'application web avec des données de test fixes (tests/e2e/donnees/expos.json)
 // et une horloge figée au jeudi 10 décembre 2026, 10 h (heure de Paris).
 const { test, expect } = require("@playwright/test");
+const fs = require("fs");
 const path = require("path");
 
 const DONNEES = path.join(__dirname, "donnees", "expos.json");
 const MAINTENANT = new Date("2026-12-10T10:00:00+01:00");
 
-async function ouvrir(page, { erreurDonnees = false } = {}) {
+async function ouvrir(page, { erreurDonnees = false, erreurs = null } = {}) {
   await page.clock.setFixedTime(MAINTENANT);
-  await page.route("**/data/expos.json*", (route) =>
-    erreurDonnees ? route.fulfill({ status: 500, body: "" }) : route.fulfill({ path: DONNEES }));
+  await page.route("**/data/expos.json*", (route) => {
+    if (erreurDonnees) return route.fulfill({ status: 500, body: "" });
+    if (!erreurs) return route.fulfill({ path: DONNEES });
+    // Variante des données de test : sources en échec ce matin-là.
+    return route.fulfill({ json: { ...JSON.parse(fs.readFileSync(DONNEES, "utf-8")), erreurs } });
+  });
   // Pas d'appel au fond de carte OpenStreetMap pendant les tests.
   await page.route("https://tile.openstreetmap.org/**", (route) => route.abort());
   await page.goto("/");
@@ -80,7 +85,7 @@ test.describe("Onglet Expos", () => {
     });
   }
 
-  test("« Rencontres et visites guidées » ajoute les événements", async ({ page }) => {
+  test("« Rencontres, visites » ajoute les événements", async ({ page }) => {
     await ouvrir(page);
     await puce(page, "Rencontres").click();
     await expect(resume(page)).toHaveText("5 fiches");
@@ -317,4 +322,59 @@ test("aucune erreur JavaScript pendant un tour des onglets", async ({ page }) =>
     await expect(onglet(page, nom)).toHaveClass(/actif/);
   }
   expect(erreurs).toEqual([]);
+});
+
+test.describe("Sources et informations", () => {
+  test("signale les billetteries qui n'ont pas pu être lues ce matin", async ({ page }) => {
+    await ouvrir(page, { erreurs: [
+      "Paris Musées : Échec après 4 essais sur https://billetterie.test/x : HTTP Error 503",
+      "Grand Palais (Cézanne et nous) : Échec après 4 essais sur https://gp.test/a : HTTP Error 503",
+      "Grand Palais (Autre expo) : Échec après 4 essais sur https://gp.test/b : HTTP Error 503",
+    ] });
+    const alerte = page.locator("#alerte-sources");
+    await expect(alerte).toBeVisible();
+    await expect(alerte).toContainText("2 sources n'ont pas pu être lues ce matin");
+    await alerte.getByRole("button", { name: "Détails" }).click();
+    const apropos = page.locator("#apropos");
+    await expect(apropos).toBeVisible();
+    await expect(apropos.locator(".etat-sources li")).toHaveText(["Paris Musées", "Grand Palais"]);
+  });
+
+  test("page « À propos » : sources des données, licence et état des sources", async ({ page }) => {
+    await ouvrir(page);
+    await expect(page.locator("#alerte-sources")).toBeHidden();
+    await page.getByRole("button", { name: "À propos" }).click();
+    const apropos = page.locator("#apropos");
+    await expect(apropos).toBeVisible();
+    await expect(apropos).toContainText("Que faire à Paris ?");
+    await expect(apropos.getByRole("link", { name: /ODbL/ })).toHaveAttribute("href", /opendatacommons\.org/);
+    await expect(apropos).toContainText("Toutes les sources ont été lues ce matin.");
+    await expect(apropos).toContainText("Mis à jour jeu. 10 déc. à 06h30");
+    await apropos.getByRole("button", { name: "Fermer" }).click();
+    await expect(apropos).toBeHidden();
+  });
+
+  test("description longue repliée, crédit de la photo", async ({ page }) => {
+    await ouvrir(page);
+    await carteNommee(page, "Photographies du Nord").locator("h2").click();
+    const fiche = page.locator("#fiche");
+    const description = fiche.locator(".description");
+    await expect(description).toHaveClass(/replie/);
+    await fiche.getByRole("button", { name: "Lire la suite" }).click();
+    await expect(description).not.toHaveClass(/replie/);
+    await expect(fiche.getByRole("button", { name: "Lire la suite" })).toHaveCount(0);
+    await expect(fiche.locator(".credit")).toHaveText("Photo : © Maison européenne de la photographie");
+    // Description courte : rien à replier.
+    await fiche.getByRole("button", { name: "Fermer" }).click();
+    await carteNommee(page, "Monet, les Nymphéas").locator("h2").click();
+    await expect(fiche.locator(".description")).not.toHaveClass(/replie/);
+    await expect(fiche.getByRole("button", { name: "Lire la suite" })).toHaveCount(0);
+  });
+
+  test("tous les raccourcis de filtre sont visibles sans faire défiler", async ({ page }) => {
+    await ouvrir(page);
+    for (const texte of ["Aujourd'hui", "Dans 48 h", "Gratuit", "Ferme bientôt", "Créneaux libres"]) {
+      await expect(puce(page, texte)).toBeInViewport({ ratio: 1 });
+    }
+  });
 });

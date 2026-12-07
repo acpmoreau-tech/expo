@@ -1,4 +1,6 @@
-"""Synchronisation vers les bases Notion « Expositions » et « Créneaux » (API publique Notion)."""
+"""Synchronisation vers la base Notion « Expositions » (API publique Notion).
+
+Depuis le 2026-12-07, les créneaux ne sont plus envoyés à Notion : ils sont consultés dans l'application web."""
 
 from __future__ import annotations
 
@@ -9,7 +11,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 
 from . import http
-from .model import Item, Slot, format_ouvertures
+from .model import Item, format_ouvertures
 
 API = "https://api.notion.com/v1"
 VERSION = "2022-06-28"
@@ -69,20 +71,6 @@ def item_properties(it: Item) -> dict:
         "Longitude": _num(it.lon),
         "Description": _txt(it.description),
         "ID source": _txt(it.id),
-    }
-
-
-def slot_properties(s: Slot, expo_page_id: str | None) -> dict:
-    return {
-        "Créneau": {"title": [{"type": "text", "text": {"content": s.titre[:2000]}}]},
-        "Exposition": {"relation": [{"id": expo_page_id}] if expo_page_id else []},
-        "Début": _date(s.debut),
-        "Disponibilité": _sel(s.disponibilite),
-        "Séances ce jour": _num(s.seances),
-        "Lien réservation": _url(s.lien),
-        "Lieu": _txt(s.lieu),
-        "Source": _sel(s.source),
-        "ID source": _txt(s.id),
     }
 
 
