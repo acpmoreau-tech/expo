@@ -77,6 +77,53 @@ test.describe("Onglet Expos", () => {
     await expect(page.locator("#vide")).toBeVisible();
   });
 
+  test("recherche : mots incomplets, plusieurs mots dans n'importe quel ordre", async ({ page }) => {
+    await ouvrir(page);
+    const titres = cartes(page).locator("h2");
+    await page.locator("#q").fill("nymph");
+    await expect(titres).toHaveText(["Monet, les Nymphéas"]);
+    await page.locator("#q").fill("orangerie monet");
+    await expect(titres).toHaveText(["Monet, les Nymphéas"]);
+    await page.locator("#q").fill("musée de l'orangerie");
+    await expect(titres).toHaveText(["Monet, les Nymphéas"]);
+    // Le thème, le lieu et l'arrondissement comptent aussi.
+    await page.locator("#q").fill("photo 4e");
+    await expect(titres).toHaveText(["Photographies du Nord"]);
+    await expect(page.locator("#note-recherche")).toBeHidden();
+  });
+
+  test("recherche : fautes de frappe corrigées", async ({ page }) => {
+    await ouvrir(page);
+    const titres = cartes(page).locator("h2");
+    const note = page.locator("#note-recherche");
+    // Orthographes qui se prononcent pareil (ph/f, y/i, k/c, lettres doublées) : trouvées directement.
+    for (const [tape, titre] of [["kandinski", "Kandinsky en temps réel"], ["nimfeas", "Monet, les Nymphéas"],
+      ["monnet", "Monet, les Nymphéas"]]) {
+      await page.locator("#q").fill(tape);
+      await expect(titres).toHaveText([titre]);
+      await expect(note).toBeHidden();
+    }
+    // Faute de frappe (lettre remplacée, lettres inversées) : les résultats les plus proches, en le disant.
+    await page.locator("#q").fill("pompidpu");
+    await expect(titres).toHaveText(["Kandinsky en temps réel"]);
+    await expect(note).toHaveText("Aucun résultat exact pour « pompidpu » : voici les plus proches.");
+    await page.locator("#q").fill("voyaeg");
+    await expect(titres).toHaveText(["Voyage immersif"]);
+    await expect(note).toBeVisible();
+    // Trop éloigné de tout : aucun résultat.
+    await page.locator("#q").fill("zzqwx");
+    await expect(page.locator("#vide")).toBeVisible();
+    await expect(note).toBeHidden();
+  });
+
+  test("recherche : le titre et le lieu passent avant la description", async ({ page }) => {
+    await ouvrir(page);
+    // « Nord » : dans le titre de « Photographies du Nord », seulement dans la description de Kandinsky
+    // (qui ferme plus tôt, donc passerait sinon en premier).
+    await page.locator("#q").fill("nord");
+    await expect(cartes(page).locator("h2")).toHaveText(["Photographies du Nord", "Kandinsky en temps réel"]);
+  });
+
   test("pas de barre d'onglets en bas : sections en haut, affichage à côté du nombre de résultats", async ({ page }) => {
     await ouvrir(page);
     await expect(page.locator(".onglets")).toHaveCount(0);

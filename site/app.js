@@ -170,15 +170,96 @@ function aCreneauxLibres(item, now) { return joursDe(item, now).some((j) => LIBR
 
 function sansAccents(s) { return (s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); }
 
+/* Recherche : sans accents ni majuscules, mots incomplets, dans n'importe quel ordre, fautes de frappe tolérées.
+   Chaque mot tapé doit se retrouver dans la fiche (titre, lieu, thème, type, arrondissement ou description), en entier
+   ou en début de mot. Sans aucun résultat, une faute de frappe par mot est tolérée (deux pour les mots de 8 lettres
+   ou plus) dans le titre, le lieu ou le thème, et l'application le signale. */
+const MOTS_VIDES = new Set(["de", "du", "des", "la", "le", "les", "et", "au", "aux", "en", "un", "une", "sur", "pour", "par",
+  "avec", "dans", "the", "of", "and"].map(simplifier));
+// Forme simplifiée d'un mot : quelques sons qui s'écrivent de plusieurs façons sont ramenés à une seule
+// (ph/f, th/t, qu/k/c, y/i, w/v), les lettres doublées simplifiées, le s ou x final retiré.
+function simplifier(mot) {
+  const m = mot.replace(/ph/g, "f").replace(/th/g, "t").replace(/qu/g, "c").replace(/[kq]/g, "c").replace(/y/g, "i")
+    .replace(/w/g, "v").replace(/([a-z])\1+/g, "$1");
+  return m.length > 3 ? m.replace(/[sx]$/, "") : m;
+}
+function motsDe(texte) {
+  return sansAccents(String(texte || "").replace(/œ/gi, "oe").replace(/æ/gi, "ae"))
+    .split(/[^a-z0-9]+/).filter(Boolean).map(simplifier);
+}
+const INDEX_RECHERCHE = new Map();
+function indexDe(it) {
+  if (!INDEX_RECHERCHE.has(it.id)) {
+    const arr = it.arrondissement ? `${arrLibelle(it.arrondissement)} ${it.arrondissement}` : "";
+    INDEX_RECHERCHE.set(it.id, {
+      principaux: [...new Set(motsDe(`${it.titre} ${it.lieu} ${(it.themes || []).join(" ")} ${it.type} ${arr}`))],
+      description: [...new Set(motsDe(it.description))],
+    });
+  }
+  return INDEX_RECHERCHE.get(it.id);
+}
+function motsRecherche(q) {
+  const mots = motsDe(q);
+  const utiles = mots.filter((m) => !MOTS_VIDES.has(m) && !/^[a-z]$/.test(m));
+  return utiles.length ? utiles : mots;
+}
+// Écart entre deux mots : lettres ajoutées, retirées, remplacées ou inversées (distance de Damerau-Levenshtein).
+function ecart(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...new Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+  }
+  return d[a.length][b.length];
+}
+// Mot tapé présent tel quel : début d'un mot (mot incomplet), ou à l'intérieur d'un mot dès 3 lettres.
+function trouve(q, mots) { return mots.some((m) => m.startsWith(q) || (q.length >= 3 && m.includes(q))); }
+// Mot tapé avec une faute de frappe : proche d'un mot entier, ou du début d'un mot (mot incomplet et mal tapé).
+function proche(q, mots) {
+  if (q.length < 4) return false;
+  const max = q.length >= 8 ? 2 : 1;
+  return mots.some((m) => {
+    if (Math.abs(m.length - q.length) <= max && ecart(q, m) <= max) return true;
+    for (let n = Math.max(3, q.length - max); n <= q.length + max && n < m.length; n++) if (ecart(q, m.slice(0, n)) <= max) return true;
+    return false;
+  });
+}
+let rechercheApprochee = false;           // aucun résultat exact : résultats proches (fautes de frappe)
+let rangRecherche = new Map();            // 0 : trouvé dans le titre, le lieu ou le thème ; 1 : seulement dans la description
+function rechercher(liste) {
+  rechercheApprochee = false;
+  rangRecherche = new Map();
+  const mots = motsRecherche(etat.q);
+  if (!mots.length) return liste;
+  const garder = (it, tolerer) => {
+    const { principaux, description } = indexDe(it);
+    let rang = 0;
+    for (const q of mots) {
+      if (trouve(q, principaux) || (tolerer && proche(q, principaux))) continue;
+      if (trouve(q, description)) { rang = 1; continue; }
+      return false;
+    }
+    rangRecherche.set(it.id, rang);
+    return true;
+  };
+  const exacts = liste.filter((it) => garder(it, false));
+  if (exacts.length) return exacts;
+  rangRecherche = new Map();
+  const proches = liste.filter((it) => garder(it, true));
+  rechercheApprochee = proches.length > 0;
+  return proches;
+}
+
 function filtrer(now) {
-  const q = sansAccents(etat.q.trim());
   const jours = joursQuand(now);
-  return etat.donnees.items.filter((it) => {
+  return rechercher(etat.donnees.items.filter((it) => {
     if (etat.section === "expos" && !(it.type === "Exposition" || (etat.evenements && it.type === "Événement"))) return false;
     if (etat.section === "enfants" && !estEnfants(it)) return false;
     if (etat.section === "favoris" && !(etat.favoris.has(it.id) || etat.aVoir.has(it.id))) return false;
     if (it.fin && it.fin < now.slice(0, 10)) return false;
-    if (q && !sansAccents(`${it.titre} ${it.lieu} ${(it.themes || []).join(" ")} ${it.description || ""}`).includes(q)) return false;
     if (jours.length && !jours.some((j) => ouvertLe(it, j, now, etat.creneauxLibres))) return false;
     if (etat.gratuit && !(it.prix || "").startsWith("Gratuit")) return false;
     if (etat.fermeBientot) { const j = joursAvantFermeture(it, now); if (j === null || j > FERME_BIENTOT_JOURS) return false; }
@@ -191,7 +272,7 @@ function filtrer(now) {
       if (it.ageMin != null && it.ageMin > Number(etat.age)) return false;
     }
     return true;
-  });
+  }));
 }
 
 function trier(liste, now) {
@@ -204,7 +285,9 @@ function trier(liste, now) {
     note: (it) => `${(9 - noteSur5(it)).toFixed(2)}|${it.fin || "9999"}`,
   }[etat.tri];
   const sens = etat.tri === "nouveau" ? -1 : 1;
-  return liste.slice().sort((a, b) => (cle(a) < cle(b) ? -sens : cle(a) > cle(b) ? sens : 0));
+  // Pendant une recherche, ce qui est trouvé dans le titre, le lieu ou le thème passe avant le reste.
+  const rang = (it) => rangRecherche.get(it.id) || 0;
+  return liste.slice().sort((a, b) => rang(a) - rang(b) || (cle(a) < cle(b) ? -sens : cle(a) > cle(b) ? sens : 0));
 }
 
 // Note moyenne de la presse ramenée sur 5 (0 si aucune critique).
@@ -273,6 +356,9 @@ function afficher() {
   $("#vue-carte").hidden = etat.affichage !== "carte";
   $("#vue-agenda").hidden = etat.affichage !== "agenda";
 
+  const note = $("#note-recherche");
+  note.hidden = !rechercheApprochee;
+  note.textContent = rechercheApprochee ? `Aucun résultat exact pour « ${etat.q.trim()} » : voici les plus proches.` : "";
   $("#resume").textContent = nomResultats(liste.length)
     + (etat.section === "favoris" && !liste.length ? " — touchez le cœur ou le signet d'une fiche pour l'ajouter ici" : "");
   $("#vide").hidden = !vueListe || liste.length > 0 || etat.section === "favoris";
