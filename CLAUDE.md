@@ -180,8 +180,24 @@ jours ou semaines). Une **section enfants** liste les ateliers et visites pour e
 - Créneaux (fiche et agenda, 2026-12-06) : une ligne par jour ; ≤ 3 horaires libres affichés sur la ligne, sinon
   résumé « N horaires libres, de … à … » qui déplie une grille des heures. « Créneaux libres » masque les jours
   complets dans l'agenda ; une ouverture de l'agenda officiel n'est pas proposée un jour complet en billetterie.
-- Favoris et « à voir » stockés dans le navigateur (par appareil) — **pas synchronisés avec Notion** ; les alertes
-  e-mail utilisent toujours les favoris Notion. Piste : fonction Cloudflare Pages côté serveur écrivant dans Notion.
+- Lisibilité (2026-12-09, demandée par l'utilisateur) : horaires en langage courant (`quandTexte` : « Demain à 14h00 »,
+  « Samedi à 10h00 », date au-delà de 6 jours) ; prix court sur les cartes (`prixCourt`, d'après `prixDetail` : plein tarif,
+  « 10 à 13 € », sinon tarif le plus élevé) ; dans la fiche, barre `.barre-reserver` collée en bas (prix + « Réserver »).
+- Accueil « Idées » (2026-12-09) : sans recherche ni question choisie (vue Liste, sections Expositions et Enfants),
+  rangées à faire défiler (`#idees` : Ferment bientôt, Des places ce week-end, Gratuites, Les mieux notées, Viennent
+  d'ouvrir ; Enfants : Ce week-end, Gratuites, Ferment bientôt), « Tout voir » applique le filtre ou l'ordre ; puis
+  « Toutes les expositions » (`#titre-liste`).
+- Favoris (2026-12-09) : journal `localStorage.journalFavoris` {id: {favori, avoir, t}} ; « Partager ma liste » (lien
+  `#liste=id1,id2`, la personne qui l'ouvre voit la liste et peut « Tout ajouter à mes favoris »). **Synchronisation entre
+  appareils** : petit serveur `worker/index.mjs` (Worker Cloudflare ; seules les adresses `/api/*` y passent,
+  `run_worker_first`), stockage Durable Object SQLite `Favoris` (gratuit, créé au déploiement, une clé `u:<email>`),
+  identité = jeton Cloudflare Access vérifié (RS256, réglages `ACCESS_EQUIPE` et `ACCESS_AUD` dans `vars` de
+  `wrangler.jsonc`, vides = désactivé → favoris gardés sur l'appareil, « Gardés sur cet appareil »). `GET /api/moi` montre
+  l'équipe et l'AUD du jeton de la personne connectée (aide au réglage). Le plus récent l'emporte, fiche par fiche.
+  Alertes e-mail : `favoris_app.lire()` ajoute aux favoris Notion ceux que les destinataires (`ALERT_TO`) ont cochés
+  dans l'application, via `GET /api/favoris/tous` avec un jeton de service Access (secrets GitHub `APP_URL`,
+  `ACCES_CLIENT_ID`, `ACCES_CLIENT_SECRET` ; identifiant du jeton = var `ACCESS_SERVICE`). Sans ces réglages : favoris
+  Notion seuls, comme avant. Activation à faire par l'utilisateur (valeurs non secrètes à recopier dans `wrangler.jsonc`).
 - Déploiement : projet Cloudflare **Workers** « expo » (assets statiques, créé par l'utilisateur via Workers & Pages)
   relié au dépôt ; commande de déploiement `npx wrangler deploy`, config `wrangler.jsonc` (assets = `./site`).
   Branche de production = `main` ; le commit quotidien du workflow redéploie le site. Les autres branches
@@ -243,7 +259,8 @@ jours ou semaines). Une **section enfants** liste les ateliers et visites pour e
 - Suites (détail dans `tests/README.md`) :
   - `python -m unittest discover -s tests -t . -v` : collecte complète avec sources, Notion et e-mail simulés
     (`tests/test_chaine.py`) et configuration Cloudflare (`tests/test_configuration.py`) ;
-  - `npm ci && npm run test:e2e` : application web dans Chromium (ordinateur + téléphone), données fictives
+  - `npm ci && npm run test:e2e` : application web dans Chromium (ordinateur + téléphone) et serveur des favoris
+    (`tests/e2e/serveur.spec.js`, sans navigateur, jetons Access de test), données fictives
     `tests/e2e/donnees/expos.json`, horloge figée au 2026-12-10 10:00 Paris. En session cloud, Chromium est
     préinstallé : ne pas lancer `playwright install` (`@playwright/test` est épinglé sur la version présente).
 - Si le format de `site/data/expos.json` change : mettre à jour `tests/test_chaine.py` **et** les données

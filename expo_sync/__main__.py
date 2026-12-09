@@ -21,7 +21,7 @@ from dataclasses import asdict
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from . import alerts, critiques, export, grandpalais, mad, opendata, rangement, secutix, seetickets
+from . import alerts, critiques, export, favoris_app, grandpalais, mad, opendata, rangement, secutix, seetickets
 from .model import PARIS, marquer_billetteries
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -161,7 +161,9 @@ def main() -> int:
     print(f"Notion expositions : {len(st_expos.crees)} créées, {st_expos.maj} mises à jour, "
           f"{st_expos.inchanges} inchangées, {st_expos.archives} archivées")
 
-    # 3. Alertes e-mail
+    # 3. Alertes e-mail : favoris de Notion et favoris cochés dans l'application par les destinataires.
+    user, pwd = os.environ.get("GMAIL_USER"), os.environ.get("GMAIL_APP_PASSWORD")
+    dest = [a.strip() for a in (os.environ.get("ALERT_TO") or user or "").split(",") if a.strip()]
     favoris = {rid: row for rid, row in expos_idx.items() if row.favori or row.a_voir}
     fermetures = []
     for rid, row in favoris.items():
@@ -169,6 +171,20 @@ def main() -> int:
             jours = (date.fromisoformat(row.fin[:10]) - today).days
             if jours in JOURS_ALERTE_FERMETURE:
                 fermetures.append((row.titre, row.lieu, jours, row.lien))
+    try:
+        de_l_app = favoris_app.lire(dest)
+    except Exception as err:  # serveur injoignable : on continue avec les favoris de Notion
+        de_l_app = set()
+        print(f"Favoris de l'application illisibles : {err}")
+    else:
+        if os.environ.get("APP_URL"):
+            print(f"Favoris de l'application : {len(de_l_app)}")
+    for it in items:
+        if it.id in de_l_app and it.id not in favoris:
+            favoris[it.id] = it
+            jours = (it.fin - today).days if it.fin else None
+            if jours in JOURS_ALERTE_FERMETURE:
+                fermetures.append((it.titre, it.lieu, jours, it.lien_resa or it.page))
     semaine = today + timedelta(days=7)
     cren_fav = sorted(
         (s for s in slots if s.notion and s.item_id in favoris and s.disponibilite in ("Disponible", "Peu de places")
@@ -177,9 +193,7 @@ def main() -> int:
     nouveaux = [] if premier_passage else [i for i in items if i.id in set(st_expos.crees)]
     digest = alerts.build_digest(nouveaux=nouveaux, fermetures=fermetures,
                                  creneaux_favoris=cren_fav, erreurs=erreurs)
-    user, pwd = os.environ.get("GMAIL_USER"), os.environ.get("GMAIL_APP_PASSWORD")
     if digest and user and pwd:
-        dest = [a.strip() for a in (os.environ.get("ALERT_TO") or user).split(",") if a.strip()]
         alerts.send(*digest, user=user, password=pwd, to=dest)
         print(f"E-mail envoyé à {len(dest)} destinataire(s).")
     elif digest:

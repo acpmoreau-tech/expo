@@ -1,11 +1,28 @@
-// Configuration Cloudflare : publie le dossier site/ (application web statique).
+// Configuration Cloudflare : publie le dossier site/ (application web statique) et le petit serveur des favoris.
 // Utilisée par la commande de déploiement « npx wrangler deploy » du projet Cloudflare « expo ».
 // Le bloc « previews » (vide) est exigé par « wrangler preview », que Cloudflare lance pour les autres branches.
 {
   "name": "expo",
   "compatibility_date": "2025-09-01",
+  // Seules les adresses /api/… passent par worker/index.mjs (favoris synchronisés) ; le reste est servi tel quel.
+  "main": "worker/index.mjs",
   "assets": {
-    "directory": "./site"
+    "directory": "./site",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  // Stockage des favoris : Durable Object SQLite, gratuit, créé automatiquement au déploiement.
+  "durable_objects": {
+    "bindings": [{ "name": "FAVORIS", "class_name": "Favoris" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Favoris"] }],
+  // Réglages Cloudflare Access (pas des secrets) ; vides = synchronisation désactivée, favoris gardés sur l'appareil.
+  // ACCESS_EQUIPE : « équipe.cloudflareaccess.com » ; ACCESS_AUD : identifiant de l'application ;
+  // ACCESS_SERVICE : identifiant du jeton de service du robot des alertes (lecture de tous les favoris).
+  "vars": {
+    "ACCESS_EQUIPE": "",
+    "ACCESS_AUD": "",
+    "ACCESS_SERVICE": ""
   },
   "previews": {}
 }

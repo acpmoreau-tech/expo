@@ -32,6 +32,10 @@ jobs:
           GMAIL_USER: ${{ secrets.GMAIL_USER }}
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
           ALERT_TO: ${{ secrets.ALERT_TO }}
+          # Favoris cochés dans l'application (facultatif) : adresse du site et jeton de service Cloudflare Access.
+          APP_URL: ${{ secrets.APP_URL }}
+          ACCES_CLIENT_ID: ${{ secrets.ACCES_CLIENT_ID }}
+          ACCES_CLIENT_SECRET: ${{ secrets.ACCES_CLIENT_SECRET }}
           PLANIFICATION: ${{ github.event.schedule }}
         run: |
           if [ "$PLANIFICATION" = "17 0 * * *" ]; then

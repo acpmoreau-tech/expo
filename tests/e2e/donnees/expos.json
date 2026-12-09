@@ -1,72 +1,354 @@
 {
-  "genere": "2026-12-10T06:30",
-  "items": [
-    {"id": "t:monet", "titre": "Monet, les Nymphéas", "type": "Exposition", "lieu": "Musée de l'Orangerie",
-     "debut": "2026-09-01", "fin": "2026-12-15", "themes": ["Peinture"], "prix": "Payant",
-     "prixDetail": "Plein tarif : 12,50 €", "reservation": "Conseillée",
-     "lienResa": "https://exemple.test/reserver-monet", "page": "https://exemple.test/monet",
-     "arrondissement": "75001", "adresse": "Jardin des Tuileries, 75001, Paris", "lat": 48.8638, "lon": 2.3226,
-     "description": "Les grands panneaux des Nymphéas.",
-     "billetterie": {"url": "https://exemple.test/billetterie-orangerie", "raison": "protegee"},
-     "ouvertures": [["2026-12-10T09:00", "2026-12-10T18:00"], ["2026-12-11T09:00", "2026-12-11T18:00"]]},
-    {"id": "t:photo", "titre": "Photographies du Nord", "type": "Exposition", "lieu": "Maison européenne de la photographie",
-     "debut": "2026-11-01", "fin": "2027-03-01", "themes": ["Photo"], "prix": "Gratuit",
-     "arrondissement": "75004", "lat": 48.8551, "lon": 2.3590,
-     "description": "Une grande exposition consacrée aux photographes des pays nordiques, des pionniers du XIXe siècle aux artistes d'aujourd'hui. Paysages, portraits, scènes de la vie quotidienne : plus de deux cents tirages, dont beaucoup sont montrés pour la première fois en France. Le parcours se termine par une salle consacrée aux jeunes photographes, avec des projections et un espace de lecture ouvert à tous les visiteurs.",
-     "credit": "© Maison européenne de la photographie",
-     "image": "icons/icon-512.png", "images": ["icons/icon-512.png", "icons/icon-192.png", "icons/apple-touch-icon.png"],
-     "critiques": [{"source": "Télérama", "note": 4, "sur": 5, "url": "https://exemple.test/critique-photo"}],
-     "ouvertures": [["2026-12-11T10:00", "2026-12-11T18:00"]]},
-    {"id": "t:pompidou", "titre": "Kandinsky en temps réel", "type": "Exposition", "lieu": "Centre Pompidou",
-     "debut": "2026-12-10", "fin": "2027-02-01", "themes": ["Art contemporain"], "reservation": "Obligatoire",
-     "lienResa": "https://exemple.test/pompidou", "page": "https://exemple.test/pompidou",
-     "image": "icons/icon-192.png",
-     "description": "Rétrospective avec des œuvres venues des musées du Nord de l'Europe.",
-     "arrondissement": "75004", "lat": 48.8607, "lon": 2.3522, "tempsReel": true,
-     "ouvertures": [["2026-12-10T11:00", "2026-12-10T18:00"]]},
-    {"id": "t:immersif", "titre": "Voyage immersif", "type": "Exposition", "lieu": "Grand Palais Immersif",
-     "debut": "2026-10-01", "fin": "2027-01-20", "themes": ["Immersif"], "prix": "Payant", "enfants": true,
-     "arrondissement": "75012", "lat": 48.8466, "lon": 2.3700,
-     "critiques": [{"source": "Télérama", "note": 2, "sur": 5, "url": "https://exemple.test/critique-immersif"}],
-     "ouvertures": [["2026-12-13T10:00", "2026-12-13T19:00"]]},
-    {"id": "t:conference", "titre": "Conférence sur Monet", "type": "Événement", "lieu": "Musée de l'Orangerie",
-     "debut": "2026-12-12", "fin": "2026-12-12", "themes": ["Peinture"], "arrondissement": "75001",
-     "lat": 48.8638, "lon": 2.3226, "ouvertures": [["2026-12-12T18:00", "2026-12-12T19:30"]]},
-    {"id": "t:atelier", "titre": "Atelier modelage", "type": "Atelier enfants", "lieu": "Musée Bourdelle",
-     "debut": "2026-09-30", "fin": "2027-01-31", "themes": ["Sculpture"], "prix": "Payant", "enfants": true,
-     "ageMin": 6, "public": "À partir de 6 ans.", "arrondissement": "75015", "lat": 48.8430, "lon": 2.3186,
-     "ouvertures": [["2026-12-13T14:00", "2026-12-13T15:30"]]},
-    {"id": "t:eveil", "titre": "Éveil des tout-petits", "type": "Visite enfants", "lieu": "Petit Palais",
-     "debut": "2026-09-30", "fin": "2027-06-30", "themes": ["Peinture"], "prix": "Gratuit", "enfants": true,
-     "ageMin": 1, "arrondissement": "75008", "lat": 48.8661, "lon": 2.3146,
-     "ouvertures": [["2026-12-16T10:30", "2026-12-16T11:15"]]},
-    {"id": "t:terminee", "titre": "Exposition terminée", "type": "Exposition", "lieu": "Musée Carnavalet",
-     "debut": "2026-06-01", "fin": "2026-12-01", "themes": ["Histoire"], "arrondissement": "75003"}
-  ],
-  "creneaux": [
-    {"item": "t:pompidou", "debut": "2026-12-10", "dispo": "Complet", "source": "SecuTix", "seances": 4},
-    {"item": "t:pompidou", "debut": "2026-12-11T14:00", "dispo": "Disponible", "source": "Autre billetterie", "places": 12},
-    {"item": "t:pompidou", "debut": "2026-12-11T15:00", "dispo": "Peu de places", "source": "Autre billetterie", "places": 1},
-    {"item": "t:pompidou", "debut": "2026-12-11T16:00", "dispo": "Complet", "source": "Autre billetterie", "places": 0},
-    {"item": "t:pompidou", "debut": "2026-12-12", "dispo": "Disponible", "source": "SecuTix", "seances": 6,
-     "releve": "2026-12-09T06:30"},
-    {"item": "t:atelier", "debut": "2026-12-13T14:00", "dispo": "Inconnue", "source": "Open data"},
-    {"item": "t:pompidou", "debut": "2026-12-14T10:00", "dispo": "Complet", "source": "SecuTix"},
-    {"item": "t:pompidou", "debut": "2026-12-14T10:30", "dispo": "Complet", "source": "SecuTix"},
-    {"item": "t:pompidou", "debut": "2026-12-14T11:00", "dispo": "Complet", "source": "SecuTix"},
-    {"item": "t:pompidou", "debut": "2026-12-14T11:30", "dispo": "Complet", "source": "SecuTix"},
-    {"item": "t:pompidou", "debut": "2026-12-14T12:00", "dispo": "Complet", "source": "SecuTix"},
-    {"item": "t:pompidou", "debut": "2026-12-14T12:30", "dispo": "Complet", "source": "SecuTix"},
-    {"item": "t:pompidou", "debut": "2026-12-14T13:00", "dispo": "Disponible", "source": "SecuTix"},
-    {"item": "t:pompidou", "debut": "2026-12-14T13:30", "dispo": "Disponible", "source": "SecuTix"},
-    {"item": "t:pompidou", "debut": "2026-12-14T14:00", "dispo": "Disponible", "source": "SecuTix"},
-    {"item": "t:pompidou", "debut": "2026-12-14T14:30", "dispo": "Disponible", "source": "SecuTix"},
-    {"item": "t:pompidou", "debut": "2026-12-14T15:00", "dispo": "Disponible", "source": "SecuTix"},
-    {"item": "t:pompidou", "debut": "2026-12-14T15:30", "dispo": "Disponible", "source": "SecuTix"},
-    {"item": "t:pompidou", "debut": "2026-12-14T16:00", "dispo": "Disponible", "source": "SecuTix"},
-    {"item": "t:pompidou", "debut": "2026-12-14T16:30", "dispo": "Disponible", "source": "SecuTix"},
-    {"item": "t:pompidou", "debut": "2026-12-14T17:00", "dispo": "Disponible", "source": "SecuTix"},
-    {"item": "t:pompidou", "debut": "2026-12-14T17:30", "dispo": "Disponible", "source": "SecuTix"}
-  ],
-  "erreurs": []
+ "genere": "2026-12-10T06:30",
+ "items": [
+  {
+   "id": "t:monet",
+   "titre": "Monet, les Nymphéas",
+   "type": "Exposition",
+   "lieu": "Musée de l'Orangerie",
+   "debut": "2026-09-01",
+   "fin": "2026-12-15",
+   "themes": [
+    "Peinture"
+   ],
+   "prix": "Payant",
+   "prixDetail": "Plein tarif : 12,50 €",
+   "reservation": "Conseillée",
+   "lienResa": "https://exemple.test/reserver-monet",
+   "page": "https://exemple.test/monet",
+   "arrondissement": "75001",
+   "adresse": "Jardin des Tuileries, 75001, Paris",
+   "lat": 48.8638,
+   "lon": 2.3226,
+   "description": "Les grands panneaux des Nymphéas.",
+   "billetterie": {
+    "url": "https://exemple.test/billetterie-orangerie",
+    "raison": "protegee"
+   },
+   "ouvertures": [
+    [
+     "2026-12-10T09:00",
+     "2026-12-10T18:00"
+    ],
+    [
+     "2026-12-11T09:00",
+     "2026-12-11T18:00"
+    ]
+   ]
+  },
+  {
+   "id": "t:photo",
+   "titre": "Photographies du Nord",
+   "type": "Exposition",
+   "lieu": "Maison européenne de la photographie",
+   "debut": "2026-11-01",
+   "fin": "2027-03-01",
+   "themes": [
+    "Photo"
+   ],
+   "prix": "Gratuit",
+   "arrondissement": "75004",
+   "lat": 48.8551,
+   "lon": 2.359,
+   "description": "Une grande exposition consacrée aux photographes des pays nordiques, des pionniers du XIXe siècle aux artistes d'aujourd'hui. Paysages, portraits, scènes de la vie quotidienne : plus de deux cents tirages, dont beaucoup sont montrés pour la première fois en France. Le parcours se termine par une salle consacrée aux jeunes photographes, avec des projections et un espace de lecture ouvert à tous les visiteurs.",
+   "credit": "© Maison européenne de la photographie",
+   "image": "icons/icon-512.png",
+   "images": [
+    "icons/icon-512.png",
+    "icons/icon-192.png",
+    "icons/apple-touch-icon.png"
+   ],
+   "critiques": [
+    {
+     "source": "Télérama",
+     "note": 4,
+     "sur": 5,
+     "url": "https://exemple.test/critique-photo"
+    }
+   ],
+   "ouvertures": [
+    [
+     "2026-12-11T10:00",
+     "2026-12-11T18:00"
+    ]
+   ]
+  },
+  {
+   "id": "t:pompidou",
+   "titre": "Kandinsky en temps réel",
+   "type": "Exposition",
+   "lieu": "Centre Pompidou",
+   "debut": "2026-12-10",
+   "fin": "2027-02-01",
+   "themes": [
+    "Art contemporain"
+   ],
+   "reservation": "Obligatoire",
+   "lienResa": "https://exemple.test/pompidou",
+   "page": "https://exemple.test/pompidou",
+   "image": "icons/icon-192.png",
+   "description": "Rétrospective avec des œuvres venues des musées du Nord de l'Europe.",
+   "arrondissement": "75004",
+   "lat": 48.8607,
+   "lon": 2.3522,
+   "tempsReel": true,
+   "ouvertures": [
+    [
+     "2026-12-10T11:00",
+     "2026-12-10T18:00"
+    ]
+   ]
+  },
+  {
+   "id": "t:immersif",
+   "titre": "Voyage immersif",
+   "type": "Exposition",
+   "lieu": "Grand Palais Immersif",
+   "debut": "2026-10-01",
+   "fin": "2027-01-20",
+   "themes": [
+    "Immersif"
+   ],
+   "prix": "Payant",
+   "enfants": true,
+   "arrondissement": "75012",
+   "lat": 48.8466,
+   "lon": 2.37,
+   "critiques": [
+    {
+     "source": "Télérama",
+     "note": 2,
+     "sur": 5,
+     "url": "https://exemple.test/critique-immersif"
+    }
+   ],
+   "ouvertures": [
+    [
+     "2026-12-13T10:00",
+     "2026-12-13T19:00"
+    ]
+   ],
+   "prixDetail": "De 10 à 13 euros.\nGratuit pour les moins de 3 ans."
+  },
+  {
+   "id": "t:conference",
+   "titre": "Conférence sur Monet",
+   "type": "Événement",
+   "lieu": "Musée de l'Orangerie",
+   "debut": "2026-12-12",
+   "fin": "2026-12-12",
+   "themes": [
+    "Peinture"
+   ],
+   "arrondissement": "75001",
+   "lat": 48.8638,
+   "lon": 2.3226,
+   "ouvertures": [
+    [
+     "2026-12-12T18:00",
+     "2026-12-12T19:30"
+    ]
+   ]
+  },
+  {
+   "id": "t:atelier",
+   "titre": "Atelier modelage",
+   "type": "Atelier enfants",
+   "lieu": "Musée Bourdelle",
+   "debut": "2026-09-30",
+   "fin": "2027-01-31",
+   "themes": [
+    "Sculpture"
+   ],
+   "prix": "Payant",
+   "enfants": true,
+   "ageMin": 6,
+   "public": "À partir de 6 ans.",
+   "arrondissement": "75015",
+   "lat": 48.843,
+   "lon": 2.3186,
+   "ouvertures": [
+    [
+     "2026-12-13T14:00",
+     "2026-12-13T15:30"
+    ]
+   ]
+  },
+  {
+   "id": "t:eveil",
+   "titre": "Éveil des tout-petits",
+   "type": "Visite enfants",
+   "lieu": "Petit Palais",
+   "debut": "2026-09-30",
+   "fin": "2027-06-30",
+   "themes": [
+    "Peinture"
+   ],
+   "prix": "Gratuit",
+   "enfants": true,
+   "ageMin": 1,
+   "arrondissement": "75008",
+   "lat": 48.8661,
+   "lon": 2.3146,
+   "ouvertures": [
+    [
+     "2026-12-16T10:30",
+     "2026-12-16T11:15"
+    ]
+   ]
+  },
+  {
+   "id": "t:terminee",
+   "titre": "Exposition terminée",
+   "type": "Exposition",
+   "lieu": "Musée Carnavalet",
+   "debut": "2026-06-01",
+   "fin": "2026-12-01",
+   "themes": [
+    "Histoire"
+   ],
+   "arrondissement": "75003"
+  }
+ ],
+ "creneaux": [
+  {
+   "item": "t:pompidou",
+   "debut": "2026-12-10",
+   "dispo": "Complet",
+   "source": "SecuTix",
+   "seances": 4
+  },
+  {
+   "item": "t:pompidou",
+   "debut": "2026-12-11T14:00",
+   "dispo": "Disponible",
+   "source": "Autre billetterie",
+   "places": 12
+  },
+  {
+   "item": "t:pompidou",
+   "debut": "2026-12-11T15:00",
+   "dispo": "Peu de places",
+   "source": "Autre billetterie",
+   "places": 1
+  },
+  {
+   "item": "t:pompidou",
+   "debut": "2026-12-11T16:00",
+   "dispo": "Complet",
+   "source": "Autre billetterie",
+   "places": 0
+  },
+  {
+   "item": "t:pompidou",
+   "debut": "2026-12-12",
+   "dispo": "Disponible",
+   "source": "SecuTix",
+   "seances": 6,
+   "releve": "2026-12-09T06:30"
+  },
+  {
+   "item": "t:atelier",
+   "debut": "2026-12-13T14:00",
+   "dispo": "Inconnue",
+   "source": "Open data"
+  },
+  {
+   "item": "t:pompidou",
+   "debut": "2026-12-14T10:00",
+   "dispo": "Complet",
+   "source": "SecuTix"
+  },
+  {
+   "item": "t:pompidou",
+   "debut": "2026-12-14T10:30",
+   "dispo": "Complet",
+   "source": "SecuTix"
+  },
+  {
+   "item": "t:pompidou",
+   "debut": "2026-12-14T11:00",
+   "dispo": "Complet",
+   "source": "SecuTix"
+  },
+  {
+   "item": "t:pompidou",
+   "debut": "2026-12-14T11:30",
+   "dispo": "Complet",
+   "source": "SecuTix"
+  },
+  {
+   "item": "t:pompidou",
+   "debut": "2026-12-14T12:00",
+   "dispo": "Complet",
+   "source": "SecuTix"
+  },
+  {
+   "item": "t:pompidou",
+   "debut": "2026-12-14T12:30",
+   "dispo": "Complet",
+   "source": "SecuTix"
+  },
+  {
+   "item": "t:pompidou",
+   "debut": "2026-12-14T13:00",
+   "dispo": "Disponible",
+   "source": "SecuTix"
+  },
+  {
+   "item": "t:pompidou",
+   "debut": "2026-12-14T13:30",
+   "dispo": "Disponible",
+   "source": "SecuTix"
+  },
+  {
+   "item": "t:pompidou",
+   "debut": "2026-12-14T14:00",
+   "dispo": "Disponible",
+   "source": "SecuTix"
+  },
+  {
+   "item": "t:pompidou",
+   "debut": "2026-12-14T14:30",
+   "dispo": "Disponible",
+   "source": "SecuTix"
+  },
+  {
+   "item": "t:pompidou",
+   "debut": "2026-12-14T15:00",
+   "dispo": "Disponible",
+   "source": "SecuTix"
+  },
+  {
+   "item": "t:pompidou",
+   "debut": "2026-12-14T15:30",
+   "dispo": "Disponible",
+   "source": "SecuTix"
+  },
+  {
+   "item": "t:pompidou",
+   "debut": "2026-12-14T16:00",
+   "dispo": "Disponible",
+   "source": "SecuTix"
+  },
+  {
+   "item": "t:pompidou",
+   "debut": "2026-12-14T16:30",
+   "dispo": "Disponible",
+   "source": "SecuTix"
+  },
+  {
+   "item": "t:pompidou",
+   "debut": "2026-12-14T17:00",
+   "dispo": "Disponible",
+   "source": "SecuTix"
+  },
+  {
+   "item": "t:pompidou",
+   "debut": "2026-12-14T17:30",
+   "dispo": "Disponible",
+   "source": "SecuTix"
+  }
+ ],
+ "erreurs": []
 }

@@ -61,7 +61,7 @@ test.describe("Onglet Expos", () => {
     const pompidou = carteNommee(page, "Kandinsky en temps réel");
     // Prochain horaire non complet relevé sur la billetterie (demain 14 h) : l'ouverture de 11 h annoncée
     // par l'agenda officiel aujourd'hui est ignorée, car la billetterie est complète ce jour-là.
-    await expect(pompidou.locator(".statut")).toHaveText("Dans 28 h (ven. 11 déc. 14h00)");
+    await expect(pompidou.locator(".statut")).toHaveText("Demain à 14h00");
     await expect(pompidou.locator(".badges")).toContainText("Créneaux en temps réel");
     await expect(pompidou.locator(".badges")).toContainText("Réservation obligatoire");
 
@@ -261,7 +261,7 @@ test.describe("Fiche détaillée", () => {
     await expect(fiche.getByRole("link", { name: "Réserver" })).toHaveAttribute("href", "https://exemple.test/pompidou");
     await expect(fiche.locator(".btn.principal")).toHaveCount(1);
     // L'essentiel en haut : prochain créneau libre.
-    await expect(fiche.locator(".essentiel")).toContainText("Prochain créneau libre : ven. 11 déc. à 14h00");
+    await expect(fiche.locator(".essentiel")).toContainText("Prochain créneau libre : demain à 14h00");
     // Les créneaux arrivent avant la description et les informations pratiques.
     const avant = await fiche.locator(".calendrier").evaluate((cal) =>
       !!(cal.compareDocumentPosition(document.querySelector("#fiche .infos-pratiques")) & Node.DOCUMENT_POSITION_FOLLOWING));
@@ -612,7 +612,8 @@ test.describe("Confort sur téléphone", () => {
     if (telephone) {
       await expect(liste).toHaveClass(/compacte/);
       await expect(bouton).toHaveAttribute("aria-pressed", "true");
-      // Au moins 4 fiches visibles d'un coup.
+      // Au moins 4 fiches visibles d'un coup, une fois arrivé à la liste (sous les idées).
+      await page.locator("#titre-liste").evaluate((t) => window.scrollTo(0, t.getBoundingClientRect().top + window.scrollY));
       for (let i = 0; i < 4; i++) await expect(cartes(page).nth(i)).toBeInViewport();
     } else {
       await expect(liste).not.toHaveClass(/compacte/);
@@ -728,5 +729,174 @@ test.describe("Aide", () => {
     await carteNommee(page, "Kandinsky en temps réel").locator("h2").click();
     await page.locator("#fiche").getByRole("button", { name: "Comment lire les créneaux ?" }).click();
     await expect(aide).toBeVisible();
+  });
+});
+
+test.describe("Lisibilité : horaires, prix, bouton Réserver", () => {
+  test("horaires en langage courant : aujourd'hui, demain, jour de la semaine, puis date", async ({ page }) => {
+    await ouvrir(page);
+    await expect(carteNommee(page, "Kandinsky en temps réel").locator(".statut")).toHaveText("Demain à 14h00");
+    await expect(carteNommee(page, "Voyage immersif").locator(".statut")).toHaveText("Dimanche à 10h00");
+    const textes = await page.evaluate(() => {
+      const now = "2026-12-10T10:00";
+      return ["2026-12-10T10:40", "2026-12-10T15:30", "2026-12-11T09:00", "2026-12-16T10:30", "2026-12-17T10:30"]
+        .map((d) => quandTexte(d, now));
+    });
+    expect(textes).toEqual(["dans 40 min (10h40)", "aujourd'hui à 15h30", "demain à 09h00", "mercredi à 10h30", "jeu. 17 déc. à 10h30"]);
+  });
+
+  test("prix sur les cartes : plein tarif, fourchette, gratuit", async ({ page }) => {
+    await ouvrir(page);
+    await expect(carteNommee(page, "Monet, les Nymphéas").locator(".prix-carte")).toHaveText("12,50 €");
+    await expect(carteNommee(page, "Voyage immersif").locator(".prix-carte")).toHaveText("10 à 13 €");
+    await expect(carteNommee(page, "Kandinsky en temps réel").locator(".prix-carte")).toHaveCount(0);
+    const prix = await page.evaluate(() => [
+      "De 0 à 14 euros.", "De 0 à 12,50 euros.", "Plein tarif adulte : 7 €\nTarif réduit adulte : 5 €", "Tarif plein: 7€\nTarif réduit: 5€",
+      "15 € | 12 €", "Jusqu’à 13 euros", "Billet d'entrée + 7€ par participant", "Billetterie bientôt disponible.", "",
+    ].map((t) => prixCourt({ prixDetail: t })));
+    expect(prix).toEqual(["14 €", "12,50 €", "7 €", "7 €", "15 €", "13 €", null, null, null]);
+  });
+
+  test("fiche : le bouton Réserver reste visible en bas pendant qu'on fait défiler", async ({ page }) => {
+    await ouvrir(page);
+    await carteNommee(page, "Kandinsky en temps réel").locator("h2").click();
+    const fiche = page.locator("#fiche");
+    const barre = fiche.locator(".barre-reserver");
+    await expect(barre.getByRole("link", { name: "Réserver" })).toBeInViewport();
+    await fiche.locator(".infos-pratiques").scrollIntoViewIfNeeded();
+    await expect(barre.getByRole("link", { name: "Réserver" })).toBeInViewport();
+    await fiche.getByRole("button", { name: "Fermer" }).click();
+    await carteNommee(page, "Monet, les Nymphéas").locator("h2").click();
+    await expect(fiche.locator(".barre-reserver")).toContainText("12,50 €");
+  });
+});
+
+test.describe("Accueil « Idées »", () => {
+  const idees = (page) => page.locator("#idees");
+  const rangee = (page, titre) => idees(page).locator(".rangee").filter({ has: page.getByRole("heading", { name: titre }) });
+
+  test("sans filtre : des rangées d'idées au-dessus de la liste complète", async ({ page }) => {
+    await ouvrir(page);
+    await expect(idees(page)).toBeVisible();
+    await expect(idees(page).locator(".rangee h2")).toHaveText([
+      "Ferment bientôt", "Des places ce week-end", "Gratuites", "Les mieux notées", "Viennent d'ouvrir"]);
+    await expect(rangee(page, "Ferment bientôt").locator(".mini h3")).toHaveText(["Monet, les Nymphéas"]);
+    await expect(rangee(page, "Ferment bientôt").locator(".mini .mini-info")).toHaveText(["Ferme dans 5 j"]);
+    await expect(rangee(page, "Des places ce week-end").locator(".mini h3")).toHaveText(["Kandinsky en temps réel"]);
+    await expect(rangee(page, "Gratuites").locator(".mini h3")).toHaveText(["Photographies du Nord"]);
+    await expect(rangee(page, "Les mieux notées").locator(".mini .mini-info")).toHaveText(["Télérama ★★★★☆"]);
+    await expect(rangee(page, "Viennent d'ouvrir").locator(".mini h3")).toHaveText(["Kandinsky en temps réel"]);
+    await expect(page.locator("#titre-liste")).toHaveText("Toutes les expositions");
+    await expect(resume(page)).toHaveText("4 expositions");
+
+    // Une idée touchée ouvre sa fiche.
+    await rangee(page, "Gratuites").locator(".mini").click();
+    await expect(page.locator("#fiche").getByRole("heading", { name: "Photographies du Nord" })).toBeVisible();
+  });
+
+  test("« Tout voir » applique le filtre correspondant ; les idées disparaissent pendant une recherche", async ({ page }) => {
+    await ouvrir(page);
+    await rangee(page, "Des places ce week-end").getByRole("button", { name: "Tout voir" }).click();
+    await expect(idees(page)).toBeHidden();
+    await expect(question(page, "quand")).toContainText("Ce week-end · places libres");
+    await expect(cartes(page).locator("h2")).toHaveText(["Kandinsky en temps réel"]);
+    await page.getByRole("button", { name: "Tout effacer" }).click();
+    await expect(idees(page)).toBeVisible();
+
+    await rangee(page, "Gratuites").getByRole("button", { name: "Tout voir" }).click();
+    await expect(question(page, "prix")).toContainText("Gratuit");
+    await page.getByRole("button", { name: "Tout effacer" }).click();
+
+    await rangee(page, "Les mieux notées").getByRole("button", { name: "Tout voir" }).click();
+    await expect(page.locator("#btn-tri")).toHaveText("Mieux notées par la presse");
+    await expect(cartes(page).first().locator("h2")).toHaveText("Photographies du Nord");
+
+    await page.locator("#q").fill("monet");
+    await expect(idees(page)).toBeHidden();
+    await expect(page.locator("#titre-liste")).toBeHidden();
+  });
+
+  test("section Enfants : ses propres idées ; pas d'idées dans Mes favoris ni sur la carte", async ({ page }) => {
+    await ouvrir(page);
+    await section(page, "enfants").click();
+    await expect(idees(page).locator(".rangee h2")).toHaveText(["Ce week-end", "Gratuites"]);
+    await expect(rangee(page, "Ce week-end").locator(".mini h3")).toHaveText(["Voyage immersif", "Atelier modelage"]);
+    await expect(page.locator("#titre-liste")).toHaveText("Toutes les activités");
+    await affichage(page, "carte").click();
+    await expect(idees(page)).toBeHidden();
+    await affichage(page, "liste").click();
+    await section(page, "favoris").click();
+    await expect(idees(page)).toBeHidden();
+  });
+});
+
+test.describe("Favoris : partager sa liste et la retrouver sur tous ses appareils", () => {
+  test("« Partager ma liste » : le lien ouvre la liste reçue, qu'on peut ajouter à ses favoris", async ({ page, browser }) => {
+    await ouvrir(page);
+    await carteNommee(page, "Photographies du Nord").getByRole("button", { name: "Favori" }).click();
+    await carteNommee(page, "Monet, les Nymphéas").getByRole("button", { name: "À voir" }).click();
+    await section(page, "favoris").click();
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "share", { value: undefined, configurable: true });
+      navigator.clipboard.writeText = async (t) => { window.copie = t; };
+    });
+    await page.getByRole("button", { name: "Partager ma liste" }).click();
+    await expect(page.locator("#message")).toHaveText("Lien de votre liste copié : collez-le dans un message.");
+    const lien = await page.evaluate(() => window.copie.split("\n").pop());
+    expect(lien).toMatch(/#liste=/);
+
+    // Quelqu'un d'autre ouvre le lien.
+    const autre = await browser.newPage();
+    await autre.clock.setFixedTime(MAINTENANT);
+    await autre.route("**/data/expos.json*", (route) => route.fulfill({ path: DONNEES }));
+    await autre.goto(lien.replace(/^https?:\/\/[^/]+/, ""));
+    await expect(autre.locator("#bandeau-liste")).toContainText("Liste partagée : 2 expositions");
+    await expect(autre.locator("#vue-liste .carte h2")).toHaveText(["Monet, les Nymphéas", "Photographies du Nord"]);
+    await autre.getByRole("button", { name: "Tout ajouter à mes favoris" }).click();
+    await expect(autre.locator("#bandeau-liste")).toBeHidden();
+    await expect(autre.locator("#resume")).toHaveText("2 favoris");
+    await autre.close();
+  });
+
+  test("synchronisation : un favori ajouté sur le téléphone apparaît sur l'ordinateur", async ({ browser }) => {
+    // Serveur des favoris simulé, commun aux deux appareils (même personne connectée).
+    let serveur = {};
+    const appareil = async () => {
+      const ctx = await browser.newContext({ serviceWorkers: "block", locale: "fr-FR", timezoneId: "Europe/Paris" });
+      const page = await ctx.newPage();
+      await page.route("**/api/favoris", async (route) => {
+        const req = route.request();
+        if (req.method() === "PUT") {
+          for (const [id, e] of Object.entries(req.postDataJSON().entrees)) if (!serveur[id] || e.t > serveur[id].t) serveur[id] = e;
+        }
+        await route.fulfill({ json: { entrees: serveur } });
+      });
+      await ouvrir(page);
+      return { ctx, page };
+    };
+    const telephone = await appareil();
+    await section(telephone.page, "favoris").click();
+    await expect(telephone.page.locator("#etat-synchro")).toHaveText("Synchronisés sur tous vos appareils");
+    await section(telephone.page, "expos").click();
+    await carteNommee(telephone.page, "Photographies du Nord").getByRole("button", { name: "Favori" }).click();
+    await expect.poll(() => serveur["t:photo"]?.favori).toBe(true);
+
+    const ordinateur = await appareil();
+    await section(ordinateur.page, "favoris").click();
+    await expect(ordinateur.page.locator("#resume")).toHaveText("1 favori");
+    // Retiré sur l'ordinateur : retiré aussi sur le téléphone à son retour dans l'application.
+    await ordinateur.page.locator("#vue-liste .carte").getByRole("button", { name: "Favori" }).click();
+    await expect.poll(() => serveur["t:photo"]?.favori).toBe(false);
+    await telephone.page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await section(telephone.page, "favoris").click();
+    await expect(telephone.page.locator("#resume")).toContainText("0 favori");
+    await telephone.ctx.close();
+    await ordinateur.ctx.close();
+  });
+
+  test("sans serveur de synchronisation : favoris gardés sur l'appareil", async ({ page }) => {
+    await ouvrir(page);
+    await section(page, "favoris").click();
+    await expect(page.locator("#etat-synchro")).toHaveText("Gardés sur cet appareil");
   });
 });
