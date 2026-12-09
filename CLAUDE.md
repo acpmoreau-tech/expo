@@ -180,6 +180,10 @@ jours ou semaines). Une **section enfants** liste les ateliers et visites pour e
 - Créneaux (fiche et agenda, 2026-12-06) : une ligne par jour ; ≤ 3 horaires libres affichés sur la ligne, sinon
   résumé « N horaires libres, de … à … » qui déplie une grille des heures. « Créneaux libres » masque les jours
   complets dans l'agenda ; une ouverture de l'agenda officiel n'est pas proposée un jour complet en billetterie.
+- Style « Musée » (choisi par l'utilisateur le 2026-12-09 parmi 3 pistes : Musée, Affiche, Nuit au musée) : fond crème
+  `#faf7f2`, en-tête clair (`--entete-fond`, titre « Expos *Paris* » bordeaux `#5b1a26`), accent bordeaux `#7a1f2e`, titres à
+  empattements (`--serif`, polices du système, pas de police téléchargée), texte courant dans la police du téléphone ;
+  mode sombre gardé (accents dorés). Icônes redessinées (cadre bordeaux sur fond crème), `theme-color` clair/sombre.
 - Lisibilité (2026-12-09, demandée par l'utilisateur) : horaires en langage courant (`quandTexte` : « Demain à 14h00 »,
   « Samedi à 10h00 », date au-delà de 6 jours) ; prix court sur les cartes (`prixCourt`, d'après `prixDetail` : plein tarif,
   « 10 à 13 € », sinon tarif le plus élevé) ; dans la fiche, barre `.barre-reserver` collée en bas (prix + « Réserver »).
