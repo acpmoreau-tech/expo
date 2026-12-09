@@ -648,6 +648,24 @@ test.describe("Confort sur téléphone", () => {
     await expect(page.locator('meta[name="theme-color"]').first()).toHaveAttribute("content", "#faf7f2");
   });
 
+  test("icône « Cadre doré » : cadre or, fond bordeaux, sur crème", async ({ page }) => {
+    await ouvrir(page);
+    // L'icône adaptative d'Android est réduite (marge de 12 %) pour tenir dans le rond.
+    for (const [nom, cadre, dedans] of [["apple-touch-icon.png", 0.165, 0.3], ["icon-512.png", 0.165, 0.3], ["icon-maskable-512.png", 0.242, 0.33]]) {
+      const pixels = await page.evaluate(async ([src, cadre, dedans]) => {
+        const img = new Image(); img.src = src; await img.decode();
+        const c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
+        const ctx = c.getContext("2d"); ctx.drawImage(img, 0, 0);
+        const lire = (x, y) => Array.from(ctx.getImageData(Math.round(x * img.width), Math.round(y * img.height), 1, 1).data).slice(0, 3);
+        return { coin: lire(0.5, 0.06), cadre: lire(0.5, cadre), dedans: lire(dedans, dedans) };
+      }, ["icons/" + nom, cadre, dedans]);
+      const proche = (a, b) => a.every((v, i) => Math.abs(v - b[i]) <= 12);
+      expect(proche(pixels.coin, [250, 247, 242]), nom + " fond crème").toBe(true);
+      expect(proche(pixels.cadre, [201, 162, 74]), nom + " cadre doré").toBe(true);
+      expect(proche(pixels.dedans, [122, 31, 46]), nom + " centre bordeaux").toBe(true);
+    }
+  });
+
   test("toujours le fond crème, même si le téléphone est en mode sombre", async ({ page }) => {
     await page.emulateMedia({ colorScheme: "dark" });
     await ouvrir(page);
