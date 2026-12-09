@@ -631,6 +631,23 @@ test.describe("Confort sur téléphone", () => {
     expect(texte).not.toMatch(/\p{Extended_Pictographic}/u);
   });
 
+  test("style « Musée » : en-tête clair, titres à empattements, touches bordeaux", async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "light" });
+    await ouvrir(page);
+    const style = (sel, prop) => page.locator(sel).first().evaluate((e, p) => getComputedStyle(e)[p], prop);
+    expect(await style(".entete", "backgroundColor")).toBe("rgb(250, 247, 242)");
+    expect(await style("h1", "color")).toBe("rgb(91, 26, 38)");
+    await expect(page.locator("h1 em")).toHaveText("Paris");
+    for (const sel of ["h1", "#vue-liste .carte h2", ".rangee h2", "#titre-liste"]) expect(await style(sel, "fontFamily")).toMatch(/serif/);
+    expect(await style("body", "fontFamily")).not.toMatch(/Georgia/);
+    expect(await style('.sections button[aria-pressed="true"]', "borderBottomColor")).toBe("rgb(122, 31, 46)");
+    await question(page, "prix").click();
+    await feuille(page).getByLabel("Gratuit seulement", { exact: true }).check();
+    await feuille(page).locator(".feuille-voir").click();
+    expect(await style(".q.on", "backgroundColor")).toBe("rgb(122, 31, 46)");
+    await expect(page.locator('meta[name="theme-color"]').first()).toHaveAttribute("content", "#faf7f2");
+  });
+
   test("mode sombre automatique", async ({ page }) => {
     await page.emulateMedia({ colorScheme: "dark" });
     await ouvrir(page);
