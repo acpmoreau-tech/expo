@@ -1258,8 +1258,15 @@ function brancher() {
     if (el) ouvrirFiche(el.dataset.id);
   });
   $("#btn-partager-liste").addEventListener("click", partagerListe);
-  // Retour dans l'application (autre appareil utilisé entre-temps) : favoris relus.
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") synchroniser(); });
+  // Retour dans l'application (autre appareil utilisé entre-temps, ou application installée restée en arrière-plan) :
+  // favoris relus ; au-delà d'une heure, page rechargée pour avoir la dernière version du site et les données du jour
+  // (sauf si une fiche ou un panneau est ouvert).
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible") return;
+    const ouvert = [...document.querySelectorAll("dialog")].some((d) => d.open);
+    if (Date.now() - CHARGE_LE > RECHARGER_APRES && !ouvert) location.reload();
+    else synchroniser();
+  });
   $("#fiche").addEventListener("click", (e) => {
     const dlg = $("#fiche");
     if (e.target === dlg) dlg.close();
@@ -1307,6 +1314,9 @@ function brancher() {
 }
 
 /* ---------- Démarrage ---------- */
+
+const CHARGE_LE = Date.now();
+const RECHARGER_APRES = 60 * 60 * 1000; // une heure
 
 async function demarrer() {
   chargerFiltres();

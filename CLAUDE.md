@@ -184,6 +184,9 @@ jours ou semaines). Une **section enfants** liste les ateliers et visites pour e
   `#faf7f2`, en-tête clair (`--entete-fond`, titre « Expos *Paris* » bordeaux `#5b1a26`), accent bordeaux `#7a1f2e`, titres à
   empattements (`--serif`, polices du système, pas de police téléchargée), texte courant dans la police du téléphone ;
   mode sombre gardé (accents dorés). Icônes redessinées (cadre bordeaux sur fond crème), `theme-color` clair/sombre.
+- Mises à jour (2026-12-09) : application installée restée en arrière-plan → au retour (`visibilitychange`), si la page a
+  plus d'une heure (`RECHARGER_APRES`) et qu'aucune fenêtre (`dialog`) n'est ouverte, elle est rechargée (nouvelle version
+  du site et données du jour) ; sinon les favoris sont resynchronisés. Cloudflare redéploie ~2 min après chaque fusion.
 - Lisibilité (2026-12-09, demandée par l'utilisateur) : horaires en langage courant (`quandTexte` : « Demain à 14h00 »,
   « Samedi à 10h00 », date au-delà de 6 jours) ; prix court sur les cartes (`prixCourt`, d'après `prixDetail` : plein tarif,
   « 10 à 13 € », sinon tarif le plus élevé) ; dans la fiche, barre `.barre-reserver` collée en bas (prix + « Réserver »).
