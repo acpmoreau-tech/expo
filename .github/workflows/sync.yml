@@ -1,9 +1,12 @@
 name: Synchro quotidienne expos
-# Lance chaque matin la collecte des expositions et la mise à jour de Notion (voir README).
+# Lance chaque matin la collecte des expositions et la mise à jour de Notion (voir README), et chaque nuit
+# un rattrapage des billetteries restées en erreur le matin.
 
 on:
   schedule:
     - cron: "17 5 * * *" # 6 h 17 (hiver) / 7 h 17 (été), heure de Paris
+    # Rattrapage de nuit : relit seulement les billetteries restées en erreur le matin (file d'attente…).
+    - cron: "17 0 * * *" # 1 h 17 (hiver) / 2 h 17 (été), heure de Paris
   workflow_dispatch: {}
 
 permissions:
@@ -29,7 +32,13 @@ jobs:
           GMAIL_USER: ${{ secrets.GMAIL_USER }}
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
           ALERT_TO: ${{ secrets.ALERT_TO }}
-        run: python -m expo_sync
+          PLANIFICATION: ${{ github.event.schedule }}
+        run: |
+          if [ "$PLANIFICATION" = "17 0 * * *" ]; then
+            python -m expo_sync --rattrapage
+          else
+            python -m expo_sync
+          fi
       # main n'accepte que des commits dont le contrôle « Tests de bout en bout » est vert (règle du dépôt).
       # Le commit de données est donc d'abord envoyé sur une branche de passage, testé, puis publié sur main.
       - name: Préparer le commit de données

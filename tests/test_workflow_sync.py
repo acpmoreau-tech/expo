@@ -105,5 +105,37 @@ class PublicationSurMain(unittest.TestCase):
         self.assertTrue(any("check-runs" in l and "conclusion=failure" in l for l in journal))
 
 
+class RattrapageDeNuit(unittest.TestCase):
+    """Le 2026-12-09 : Paris Musées en file d'attente trois matins de suite. Une seconde tâche, la nuit,
+    relit seulement les billetteries restées en erreur (python -m expo_sync --rattrapage)."""
+
+    def lancer(self, planification: str) -> str:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            f = tmp / "python"
+            f.write_text('#!/usr/bin/env bash\necho "python $*" >> "$JOURNAL"\n')
+            f.chmod(f.stat().st_mode | stat.S_IEXEC)
+            env = dict(os.environ, PATH=f"{tmp}:{os.environ['PATH']}", JOURNAL=str(tmp / "journal"),
+                       PLANIFICATION=planification)
+            r = subprocess.run(["bash", "-e", "-c", script_etape("Collecte et mise à jour de Notion")], env=env,
+                               capture_output=True, text=True, timeout=60)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            return (tmp / "journal").read_text().strip()
+
+    def crons(self) -> list[str]:
+        texte = (RACINE / ".github" / "workflows" / "sync.yml").read_text(encoding="utf-8")
+        return re.findall(r'-\s*cron:\s*"([^"]+)"', texte)
+
+    def test_deux_planifications(self):
+        self.assertEqual(len(self.crons()), 2)
+
+    def test_la_nuit_rattrapage_le_matin_synchro_complete(self):
+        matin, nuit = sorted(self.crons(), key=lambda c: int(c.split()[1]), reverse=True)
+        self.assertLess(int(nuit.split()[1]), 4, "rattrapage en pleine nuit (heure UTC)")
+        self.assertEqual(self.lancer(nuit), "python -m expo_sync --rattrapage")
+        self.assertEqual(self.lancer(matin), "python -m expo_sync")
+        self.assertEqual(self.lancer(""), "python -m expo_sync")  # lancement manuel
+
+
 if __name__ == "__main__":
     unittest.main()

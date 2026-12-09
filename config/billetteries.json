@@ -14,7 +14,7 @@
       "catalogue": "/list/otherProducts?lang=fr",
       "lieu": "Paris Musées",
       "actif": true,
-      "_note": "File d'attente SecuTix (peak34-2.secutix.com) active aux heures chargées : la boutique est alors ignorée pour la journée et signalée. Lisible sans file le 2026-12-05 en fin d'après-midi."
+      "_note": "File d'attente SecuTix (peak34-2.secutix.com) active aux heures chargées : la boutique est alors ignorée pour la journée et signalée. Lisible sans file le 2026-12-05 en fin d'après-midi. En file 3 matins de suite (2026-12-06 à 09) : relue la nuit par le rattrapage (--rattrapage)."
     },
     {
       "nom": "Bourse de Commerce",

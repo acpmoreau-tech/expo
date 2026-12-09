@@ -96,6 +96,14 @@ def _oublier(memo: dict, today: date) -> None:
             del memo[url]
 
 
+def noter(config: dict, items: list[Item], memo: dict) -> None:
+    """Ajoute aux fiches les notes déjà mémorisées, sans rien lire en ligne (rattrapage de nuit)."""
+    for cle, src in (config or {}).items():
+        if isinstance(src, dict) and src.get("actif"):
+            base = src["base"].rstrip("/")
+            rattacher_notes(items, {u: c for u, c in memo.items() if u.startswith(base)}, src.get("nom", cle))
+
+
 def collect(config: dict, items: list[Item], memo: dict, aujourd_hui: date | None = None) -> list[str]:
     """Met à jour `memo` (critiques lues) et ajoute les notes aux fiches. Renvoie les erreurs."""
     today = aujourd_hui or date.today()

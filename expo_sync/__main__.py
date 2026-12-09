@@ -1,7 +1,9 @@
-"""Point d'entrée : python -m expo_sync [--dry-run]
+"""Point d'entrée : python -m expo_sync [--dry-run | --rattrapage]
 
 Collecte les expositions et créneaux, écrit l'export de l'application web (site/data/expos.json),
 met à jour la base Notion « Expositions », puis envoie le récapitulatif par e-mail.
+--rattrapage (tâche de nuit) : relit seulement les billetteries en erreur dans l'export précédent (file
+d'attente, panne) et met à jour l'export, sans toucher à Notion ni envoyer d'e-mail.
 Variables d'environnement (secrets GitHub) :
   NOTION_TOKEN          jeton de l'intégration Notion (obligatoire hors --dry-run)
   NOTION_DB_EXPOS       ID de la base Expositions (valeur par défaut fournie)
@@ -34,21 +36,43 @@ def load_json(path: Path, default):
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else default
 
 
-def hotes_en_erreur(billetteries: dict, erreurs: list[str]) -> set[str]:
-    """Serveurs des billetteries qui n'ont pas pu être lues aujourd'hui (d'après le nom en tête de l'erreur)."""
+def _sources(billetteries: dict) -> list[dict]:
+    """Billetteries lues (SecuTix, See Tickets, Arts Décoratifs, Grand Palais)."""
     sources = (list(billetteries.get("secutix", [])) + list(billetteries.get("seetickets", []))
                + [billetteries.get(k) for k in ("mad", "grandpalais")])
-    hotes = set()
-    for b in sources:
-        if isinstance(b, dict) and b.get("nom") and b.get("base") and any(e.startswith(b["nom"]) for e in erreurs):
-            hotes.add(urllib.parse.urlsplit(b["base"]).netloc)
-    return hotes
+    return [b for b in sources if isinstance(b, dict) and b.get("nom") and b.get("base")]
 
 
-def collect():
+def _hote(b: dict) -> str:
+    return urllib.parse.urlsplit(b["base"]).netloc
+
+
+def en_erreur(billetteries: dict, erreurs: list[str]) -> list[dict]:
+    """Billetteries qui n'ont pas pu être lues (d'après le nom en tête de l'erreur)."""
+    return [b for b in _sources(billetteries) if any(e.startswith(b["nom"]) for e in erreurs)]
+
+
+def hotes_en_erreur(billetteries: dict, erreurs: list[str]) -> set[str]:
+    """Serveurs des billetteries qui n'ont pas pu être lues aujourd'hui (d'après le nom en tête de l'erreur)."""
+    return {_hote(b) for b in en_erreur(billetteries, erreurs)}
+
+
+def seulement(billetteries: dict, noms: set[str]) -> dict:
+    """Configuration réduite aux billetteries nommées (les boutiques « sans_lecture » restent signalées)."""
+    out = dict(billetteries)
+    for cle in ("secutix", "seetickets"):
+        out[cle] = [b for b in billetteries.get(cle, []) if b.get("nom") in noms]
+    for cle in ("mad", "grandpalais"):
+        b = billetteries.get(cle)
+        out[cle] = b if isinstance(b, dict) and b.get("nom") in noms else None
+    return out
+
+
+def collect(billetteries: dict | None = None, critiques_en_ligne: bool = True):
     config_lieux = load_json(ROOT / "config" / "lieux.json", {})
     lieux = config_lieux["lieux"]
-    billetteries = load_json(ROOT / "config" / "billetteries.json", {})
+    if billetteries is None:
+        billetteries = load_json(ROOT / "config" / "billetteries.json", {})
     erreurs = []
     try:
         items, slots = opendata.collect(lieux)
@@ -66,7 +90,11 @@ def collect():
     # Notes de la presse (données publiques des critiques), mémorisées d'un jour à l'autre.
     chemin_memo = ROOT / "data" / "critiques.json"
     memo = load_json(chemin_memo, {})
-    erreurs += critiques.collect(load_json(ROOT / "config" / "critiques.json", {}), items, memo)
+    config_critiques = load_json(ROOT / "config" / "critiques.json", {})
+    if not critiques_en_ligne:  # notes déjà mémorisées seulement, aucune page lue
+        critiques.noter(config_critiques, items, memo)
+        return items, slots, erreurs
+    erreurs += critiques.collect(config_critiques, items, memo)
     chemin_memo.write_text(json.dumps(memo, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     return items, slots, erreurs
 
@@ -74,7 +102,11 @@ def collect():
 def main() -> int:
     parser = argparse.ArgumentParser(description="Synchronise les expositions parisiennes vers Notion.")
     parser.add_argument("--dry-run", action="store_true", help="collecte seulement, écrit data/apercu.json")
+    parser.add_argument("--rattrapage", action="store_true",
+                        help="relit seulement les billetteries en erreur dans l'export précédent (tâche de nuit)")
     args = parser.parse_args()
+    if args.rattrapage:
+        return rattrapage()
 
     items, slots, erreurs = collect()
     print(f"Collecte : {len(items)} expositions/activités, {len(slots)} créneaux, {len(erreurs)} erreur(s)")
@@ -153,6 +185,34 @@ def main() -> int:
         print("Récapitulatif prêt, mais identifiants Gmail absents : pas d'envoi.\n" + digest[1])
     else:
         print("Rien à signaler aujourd'hui.")
+    return 0
+
+
+def rattrapage() -> int:
+    """Tâche de nuit : les billetteries restées en erreur le matin (file d'attente aux heures chargées, panne)
+    sont relues quand personne n'achète de billets. Les autres gardent leur relevé du matin (daté)."""
+    precedent = load_json(EXPORT_WEB, {})
+    billetteries = load_json(ROOT / "config" / "billetteries.json", {})
+    a_relire = en_erreur(billetteries, precedent.get("erreurs", []))
+    if not a_relire:
+        print("Rien à rattraper : toutes les billetteries ont été lues lors de la dernière synchro.")
+        return 0
+    noms = {b["nom"] for b in a_relire}
+    print("Rattrapage : " + ", ".join(sorted(noms)))
+    items, slots, erreurs = collect(seulement(billetteries, noms), critiques_en_ligne=False)
+    for e in erreurs:
+        print(f"  ! {e}")
+    if not items or any(e.startswith("Open data") for e in erreurs):
+        print("Open data indisponible : l'export précédent est gardé tel quel.")
+        return 0
+    # Billetteries non relues cette nuit : leurs créneaux viennent du relevé précédent ; leurs erreurs
+    # (critiques…) restent signalées.
+    hotes = {_hote(b) for b in _sources(billetteries) if b["nom"] not in noms} | hotes_en_erreur(billetteries, erreurs)
+    erreurs += [e for e in precedent.get("erreurs", [])
+                if not e.startswith("Open data") and not any(e.startswith(n) for n in noms)]
+    taille = export.write(EXPORT_WEB, items, slots, erreurs, hotes)
+    print(f"Collecte : {len(items)} expositions/activités, {len(slots)} créneaux, {len(erreurs)} erreur(s)")
+    print(f"Export application web : {EXPORT_WEB.relative_to(ROOT)} ({taille // 1024} Ko)")
     return 0
 
 

@@ -67,7 +67,15 @@ jours ou semaines). Une **section enfants** liste les ateliers et visites pour e
   Billetterie en file d'attente ou en panne (2026-12-06) : `export._reprendre()` garde ses créneaux du précédent
   `site/data/expos.json` (≤ 3 jours, jours qu'aucune source n'a donnés) avec le champ `releve` (date du relevé),
   affiché « Relevé du … » dans la fiche. Serveurs concernés : `__main__.hotes_en_erreur()` (nom de la source en
-  tête du message d'erreur). Éviter de relancer la synchro en journée : files d'attente SecuTix fréquentes. Essai réel du 2026-12-05 (soir, Paris Musées en file
+  tête du message d'erreur). Éviter de relancer la synchro en journée : files d'attente SecuTix fréquentes.
+  Constat du 2026-12-09 : Paris Musées en file d'attente 3 matins de suite (6/12 relance de 10 h 30, 8/12, 9/12 ;
+  le 7/12, 503 sur toutes les boutiques SecuTix), la file arrivant **en cours de lecture** (~20 billets lus sur ~120) :
+  le volume de pages lues la déclenche peut-être. Depuis : le journal indique le serveur de renvoi et le nombre de
+  pages lues (« renvoi vers … après N page(s) lue(s) ») ; un créneau repris garde la date de sa lecture réelle
+  (`releve`) et expire 3 jours après elle, même repris plusieurs fois ; **rattrapage de nuit**
+  (`python -m expo_sync --rattrapage`, cron `17 0 * * *` dans `sync.yml`) : relit seulement l'open data et les
+  billetteries en erreur dans l'export précédent, garde le relevé du matin (daté) des autres et les notes déjà
+  mémorisées, ne touche ni Notion ni l'e-mail ; rien si aucune billetterie n'était en erreur. Essai réel du 2026-12-05 (soir, Paris Musées en file
   d'attente) : 6 min, 204 fiches, 2 323 créneaux.
 - `mad.py` (2026-12-05) : Musée des Arts Décoratifs. Catalogue `/catalogue-billetterie` → `/detail-activite/…`
   (`ACTIVITE_ID`, `CAISSE_ID`, balises og:) → services web publics `ws-dates-for-activite` et
@@ -170,7 +178,8 @@ jours ou semaines). Une **section enfants** liste les ateliers et visites pour e
   contrôle au vert. Claude ne peut pas modifier les réglages du dépôt (refus du relais) : préparer un JSON à
   importer ou donner les clics. Claude peut en revanche ouvrir et fusionner une demande de fusion via `gh api`
   quand l'utilisateur le demande.
-- `.github/workflows/sync.yml` : tous les jours à 05:17 UTC + lancement manuel. Le commit de données passe par
+- `.github/workflows/sync.yml` : tous les jours à 05:17 UTC + lancement manuel ; rattrapage des billetteries en
+  erreur à 00:17 UTC (`--rattrapage`, choisi d'après `github.event.schedule`). Le commit de données passe par
   la branche `robot/synchro-donnees`, les deux suites y sont lancées, le résultat est publié comme contrôle
   « Tests de bout en bout » sur ce commit, puis il est envoyé sur `main` seulement s'il est vert. Le 2026-12-06, GitHub a refusé cet envoi
   (contrôle publié 4 s plus tôt pas encore pris en compte) : l'envoi est désormais réessayé 5 fois (attentes de 15 à

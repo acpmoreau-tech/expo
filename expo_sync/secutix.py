@@ -56,13 +56,15 @@ TITLE_RE = re.compile(r"<title>(.*?)</title>", re.S)
 
 
 class FileAttente(RuntimeError):
-    pass
+    def __init__(self, message: str, hote: str = ""):
+        super().__init__(message)
+        self.hote = hote  # serveur vers lequel la billetterie renvoie (file d'attente)
 
 
-def _robots(base: str) -> urllib.robotparser.RobotFileParser:
+def _robots(base: str, lire=None) -> urllib.robotparser.RobotFileParser:
     rp = urllib.robotparser.RobotFileParser()
     try:
-        rp.parse(_get(f"{base}/robots.txt").splitlines())
+        rp.parse((lire or _get)(f"{base}/robots.txt").splitlines())
     except FileAttente:
         raise
     except RuntimeError:
@@ -79,7 +81,8 @@ def _get(url: str) -> str:
                                  redirect=False)
         except http.Redirection as r:
             if urllib.parse.urlsplit(r.location).netloc != urllib.parse.urlsplit(url).netloc:
-                raise FileAttente("file d'attente active, boutique ignorée aujourd'hui") from r
+                raise FileAttente("file d'attente active, boutique ignorée aujourd'hui",
+                                  urllib.parse.urlsplit(r.location).netloc) from r
             url = r.location
     raise RuntimeError(f"trop de redirections sur {url}")
 
@@ -187,15 +190,22 @@ def collect(boutiques: list[dict], existants: list[Item] | None = None, pause: f
         base = b["base"].rstrip("/")
         generaux: list[Item] = []  # billet unique donnant accès à toutes les expositions du lieu
         exclure = [fold(m) for m in b.get("exclure", [])]  # billets hors sujet (autre ville, anniversaires…)
+        lues = [0]  # pages lues avant une éventuelle file d'attente (indiqué dans le journal)
+
+        def lire(url: str) -> str:
+            page = _get(url)
+            lues[0] += 1
+            return page
+
         try:
-            rp = _robots(base)
-            catalogue = _get(base + b["catalogue"])
+            rp = _robots(base, lire)
+            catalogue = lire(base + b["catalogue"])
             products = sorted(set(PRODUCT_RE.findall(catalogue)))
             for path, pid in products:
                 if not rp.can_fetch(BROWSER_UA, base + path):
                     continue
                 time.sleep(pause)
-                page = _get(base + path)
+                page = lire(base + path)
                 item, jours = parse_product(page, base=base, product_id=pid, lieu_defaut=b["lieu"])
                 if not jours or any(m in fold(f"{item.titre} {item.lieu} {item.adresse}") for m in exclure):
                     continue
@@ -233,11 +243,13 @@ def collect(boutiques: list[dict], existants: list[Item] | None = None, pause: f
                     if not rp.can_fetch(BROWSER_UA, url):
                         continue
                     time.sleep(pause)
-                    jour, liste = horaires(_get(url))
+                    jour, liste = horaires(lire(url))
                     if jour == s.debut and liste:
                         slots.extend(_slots_horaires(cible, jour, liste, lien))
         except RuntimeError as err:
             erreurs.append(f"{b['nom']} : {err}")
+            if isinstance(err, FileAttente):
+                print(f"  {b['nom']} : renvoi vers {err.hote or '?'} après {lues[0]} page(s) lue(s)")
         slots.extend(_partager_billet_general(generaux, slots, existants, today))
     return items, slots, erreurs
 
