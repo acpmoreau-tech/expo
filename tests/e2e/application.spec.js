@@ -917,3 +917,27 @@ test.describe("Favoris : partager sa liste et la retrouver sur tous ses appareil
     await expect(page.locator("#etat-synchro")).toHaveText("Gardés sur cet appareil");
   });
 });
+
+test.describe("Mises à jour", () => {
+  test("application restée ouverte en arrière-plan : rechargée au retour si elle date de plus d'une heure", async ({ page }) => {
+    await ouvrir(page);
+    await page.evaluate(() => { window.__ancienne = true; });
+    const retour = () => page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    // Retour au bout de 20 minutes : rien ne change.
+    await page.clock.setFixedTime(new Date(MAINTENANT.getTime() + 20 * 60000));
+    await retour();
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => window.__ancienne)).toBe(true);
+    // Fiche ouverte : on ne recharge pas sous les yeux de la personne.
+    await page.clock.setFixedTime(new Date(MAINTENANT.getTime() + 3 * 3600000));
+    await carteNommee(page, "Monet, les Nymphéas").locator("h2").click();
+    await retour();
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => window.__ancienne)).toBe(true);
+    await page.locator("#fiche").getByRole("button", { name: "Fermer" }).click();
+    // Retour 3 heures plus tard : nouvelle version du site et données du jour rechargées.
+    await Promise.all([page.waitForEvent("load"), retour()]);
+    expect(await page.evaluate(() => window.__ancienne)).toBeUndefined();
+    await expect(resume(page)).toHaveText("4 expositions");
+  });
+});
