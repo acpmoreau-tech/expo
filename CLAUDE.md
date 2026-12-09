@@ -146,7 +146,16 @@ jours ou semaines). Une **section enfants** liste les ateliers et visites pour e
 - Statique, sans build ni dépendance : `index.html`, `style.css`, `app.js` (JS natif), `sw.js` (hors connexion,
   réseau d'abord), `manifest.webmanifest` + `icons/` (PWA installable), Leaflet 1.9.4 copié dans `vendor/leaflet/`,
   `_headers` (noindex, pas de cache sur `data/`).
-- Onglets Expos / Enfants / Carte / Agenda / Favoris ; filtres mémorisés dans `localStorage`.
+- Navigation (2026-12-09, demandée par l'utilisateur : barre d'onglets du bas et pastilles de filtres jugées peu
+  intuitives) : **sections en haut** « Expositions · Enfants · Mes favoris » (`etat.section`) ; sous la recherche, une
+  rangée de **questions** (`#questions`) : Quand ? (Aujourd'hui / Demain / Ce week-end / autre date + « Seulement s'il
+  reste des places »), Prix (Quel âge ? dans Enfants), Où ? (arrondissement), Thème, Plus (ferme bientôt, adaptées aux
+  enfants, rencontres et visites ; gratuites dans Enfants). Chaque question ouvre un panneau `#feuille` (en bas sur
+  téléphone) à choix en toutes lettres, avec « Effacer » et « Voir N expositions » ; une question active montre sa
+  valeur et une croix « Retirer : … » ; « Tout effacer ». Ordre (`#btn-tri`) à côté du nombre de résultats ; affichage
+  **Liste · Carte · Agenda** (`etat.affichage`) dans la section en cours (l'agenda d'Expositions ne montre plus les
+  activités enfants). Anciens réglages `onglet` repris (`chargerFiltres`). Filtres mémorisés dans `localStorage`.
+  Maquette validée par l'utilisateur ; « on continuera peut-être à modifier après ».
 - Vague 1 (2026-12-07) : bandeau « N sources n'ont pas pu être lues ce matin » (champ `erreurs` de l'export) avec
   « Détails » → fenêtre « À propos » (bouton ⓘ de l'en-tête : heure de mise à jour, état des sources, licences
   ODbL/OSM, crédits photo) ; descriptions longues repliées (« Lire la suite ») ; crédit photo dans la fiche ;

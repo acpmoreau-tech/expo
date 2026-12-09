@@ -11,9 +11,11 @@ const FERME_BIENTOT_JOURS = 14;
 
 const etat = {
   donnees: null,
-  onglet: "expos",
+  section: "expos",   // ce qu'on cherche : "expos" | "enfants" | "favoris"
+  affichage: "liste", // façon de l'afficher : "liste" | "carte" | "agenda"
   q: "",
-  quand: "",          // "" | "aujourdhui" | "48h"
+  quand: "",          // "" | "aujourdhui" | "demain" | "weekend" | "date" (quandDate)
+  quandDate: "",
   gratuit: false,
   fermeBientot: false,
   creneauxLibres: false,
@@ -139,16 +141,26 @@ function statut(item, now) {
   return { texte: `Prochaine ouverture ${fmtJour(p.debut)} ${fmtHeure(p.debut)}`, classe: "" };
 }
 
-function visitableDans(item, now, heures) {
-  const limite = minutes(now) + heures * 60;
-  const p = prochaine(item, now);
-  if (!p) return false;
-  if (p.debut.length === 10) return minutes(p.debut + "T00:00") <= limite;
-  return minutes(p.debut) <= limite;
+// Jours couverts par la question « Quand ? » (aucun : peu importe).
+function joursQuand(now) {
+  const today = now.slice(0, 10);
+  if (etat.quand === "aujourdhui") return [today];
+  if (etat.quand === "demain") return [ajouterJours(today, 1)];
+  if (etat.quand === "weekend") {
+    const j = dateObj(today).getUTCDay(); // 0 = dimanche
+    if (j === 0) return [today];
+    const samedi = ajouterJours(today, 6 - j);
+    return [samedi, ajouterJours(samedi, 1)];
+  }
+  if (etat.quand === "date" && etat.quandDate) return [etat.quandDate];
+  return [];
 }
-function visitableAujourdhui(item, now) {
-  const p = prochaine(item, now);
-  return !!p && p.debut.slice(0, 10) === now.slice(0, 10);
+// Ouvert (ou avec un créneau non complet) ce jour-là ; avec `libre`, seulement s'il reste des places.
+function ouvertLe(item, jour, now, libre = false) {
+  const j = joursDe(item, now).find((x) => x.jour === jour);
+  if (libre) return !!j && LIBRE.has(j.dispo);
+  if (j) return j.dispo !== "Complet";
+  return (item.ouvertures || []).some(([d, f]) => d.slice(0, 10) === jour && (f || d) > now);
 }
 function joursAvantFermeture(item, now) { return item.fin ? joursEntre(now.slice(0, 10), item.fin) : null; }
 function estEnfants(item) { return !["Exposition", "Événement"].includes(item.type) || !!item.enfants; }
@@ -160,21 +172,21 @@ function sansAccents(s) { return (s || "").normalize("NFD").replace(/[̀-ͯ]/g, 
 
 function filtrer(now) {
   const q = sansAccents(etat.q.trim());
+  const jours = joursQuand(now);
   return etat.donnees.items.filter((it) => {
-    if (etat.onglet === "expos" && !(it.type === "Exposition" || (etat.evenements && it.type === "Événement"))) return false;
-    if (etat.onglet === "enfants" && !estEnfants(it)) return false;
-    if (etat.onglet === "favoris" && !(etat.favoris.has(it.id) || etat.aVoir.has(it.id))) return false;
+    if (etat.section === "expos" && !(it.type === "Exposition" || (etat.evenements && it.type === "Événement"))) return false;
+    if (etat.section === "enfants" && !estEnfants(it)) return false;
+    if (etat.section === "favoris" && !(etat.favoris.has(it.id) || etat.aVoir.has(it.id))) return false;
     if (it.fin && it.fin < now.slice(0, 10)) return false;
     if (q && !sansAccents(`${it.titre} ${it.lieu} ${(it.themes || []).join(" ")} ${it.description || ""}`).includes(q)) return false;
-    if (etat.quand === "aujourdhui" && !visitableAujourdhui(it, now)) return false;
-    if (etat.quand === "48h" && !visitableDans(it, now, 48)) return false;
+    if (jours.length && !jours.some((j) => ouvertLe(it, j, now, etat.creneauxLibres))) return false;
     if (etat.gratuit && !(it.prix || "").startsWith("Gratuit")) return false;
     if (etat.fermeBientot) { const j = joursAvantFermeture(it, now); if (j === null || j > FERME_BIENTOT_JOURS) return false; }
-    if (etat.creneauxLibres && !aCreneauxLibres(it, now)) return false;
-    if (etat.enfants && etat.onglet === "expos" && !it.enfants) return false;
+    if (etat.creneauxLibres && !jours.length && !aCreneauxLibres(it, now)) return false;
+    if (etat.enfants && etat.section === "expos" && !it.enfants) return false;
     if (etat.theme && !(it.themes || []).includes(etat.theme)) return false;
     if (etat.arr && it.arrondissement !== etat.arr) return false;
-    if (etat.age !== "") {
+    if (etat.age !== "" && etat.section === "enfants") {
       if (!estEnfants(it)) return false;
       if (it.ageMin != null && it.ageMin > Number(etat.age)) return false;
     }
@@ -247,28 +259,33 @@ function arrLibelle(cp) {
   return cp;
 }
 
+function nomResultats(n) {
+  const nom = { expos: etat.evenements ? "fiche" : "exposition", enfants: "activité", favoris: "favori" }[etat.section];
+  return `${n} ${nom}${n > 1 ? "s" : ""}`;
+}
+
 function afficher() {
   if (!etat.donnees) return;
   const now = maintenantParis();
   const liste = trier(filtrer(now), now);
-  const vueListe = ["expos", "enfants", "favoris"].includes(etat.onglet);
+  const vueListe = etat.affichage === "liste";
   $("#vue-liste").hidden = !vueListe;
-  $("#vue-carte").hidden = etat.onglet !== "carte";
-  $("#vue-agenda").hidden = etat.onglet !== "agenda";
-  document.querySelectorAll(".puce[data-onglets]").forEach((b) => { b.hidden = etat.onglet !== b.dataset.onglets; });
+  $("#vue-carte").hidden = etat.affichage !== "carte";
+  $("#vue-agenda").hidden = etat.affichage !== "agenda";
 
-  const nom = { expos: etat.evenements ? "fiche" : "exposition", enfants: "activité", favoris: "favori", carte: "lieu", agenda: "fiche" }[etat.onglet];
-  $("#resume").textContent = `${liste.length} ${nom}${liste.length > 1 ? "s" : ""}`
-    + (etat.onglet === "favoris" && !liste.length ? " — touchez le cœur ou le signet d'une fiche pour l'ajouter ici" : "");
-  $("#vide").hidden = liste.length > 0 || etat.onglet === "favoris";
+  $("#resume").textContent = nomResultats(liste.length)
+    + (etat.section === "favoris" && !liste.length ? " — touchez le cœur ou le signet d'une fiche pour l'ajouter ici" : "");
+  $("#vide").hidden = !vueListe || liste.length > 0 || etat.section === "favoris";
+  $("#btn-tri").hidden = !vueListe;
+  $("#btn-tri").textContent = TRIS[etat.tri] || TRIS.fin;
 
   $("#btn-vue").hidden = !vueListe;
   $("#btn-vue").setAttribute("aria-pressed", String(etat.vue === "compacte"));
   $("#vue-liste").classList.toggle("compacte", etat.vue === "compacte");
   if (vueListe) $("#vue-liste").innerHTML = liste.map((it) => carte(it, now)).join("");
-  else if (etat.onglet === "carte") afficherCarte(liste);
+  else if (etat.affichage === "carte") afficherCarte(liste);
   else afficherAgenda(liste, now);
-  compterFiltres();
+  majCommandes();
   sauverFiltres();
 }
 
@@ -369,6 +386,10 @@ const ICONES = {
   partager: '<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/>',
   agenda: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
   itineraire: '<path d="M12 21s-6-6.2-6-11a6 6 0 0 1 12 0c0 4.8-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/>',
+  prix: '<circle cx="12" cy="12" r="8.5"/><path d="M15 8.6a4 4 0 1 0 0 6.8M7 11h6M7 13.4h6"/>',
+  theme: '<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.6-.9 1.2-1.8-.5-1-.1-2.2 1.2-2.2h1.8a3.8 3.8 0 0 0 3.8-3.8C20 7.4 16.4 3.5 12 3.5z"/><circle cx="8" cy="11" r="1.2"/><circle cx="11" cy="7.5" r="1.2"/><circle cx="15.5" cy="8.5" r="1.2"/>',
+  enfant: '<circle cx="12" cy="7" r="3"/><path d="M6 21v-3a6 6 0 0 1 12 0v3"/>',
+  reglages: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
 };
 function icone(nom) {
   return `<svg class="icone" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONES[nom]}</svg>`;
@@ -732,58 +753,185 @@ function basculer(type, id) {
 
 /* ---------- Filtres : interface et mémorisation ---------- */
 
-const CLES_FILTRES = ["onglet", "q", "quand", "gratuit", "fermeBientot", "creneauxLibres", "enfants", "evenements", "theme", "arr", "age", "tri",
-  "agendaComplets", "agendaFavoris"];
+const CLES_FILTRES = ["section", "affichage", "q", "quand", "quandDate", "gratuit", "fermeBientot", "creneauxLibres", "enfants",
+  "evenements", "theme", "arr", "age", "tri", "agendaComplets", "agendaFavoris"];
 function sauverFiltres() { localStorage.setItem("filtres", JSON.stringify(Object.fromEntries(CLES_FILTRES.map((k) => [k, etat[k]])))); }
-function chargerFiltres() { try { Object.assign(etat, JSON.parse(localStorage.getItem("filtres") || "{}")); } catch { /* ignoré */ } }
-
-function compterFiltres() {
-  const n = ["theme", "arr", "age"].filter((k) => etat[k] !== "").length;
-  $("#nb-filtres").hidden = !n;
-  $("#nb-filtres").textContent = n;
-  document.querySelectorAll(".puce").forEach((b) => {
-    const f = b.dataset.filtre;
-    b.classList.toggle("on", f === "quand" ? etat.quand === b.dataset.valeur : !!etat[f]);
-  });
-  document.querySelectorAll(".onglets button").forEach((b) => b.classList.toggle("actif", b.dataset.onglet === etat.onglet));
+function chargerFiltres() {
+  let o = {};
+  try { o = JSON.parse(localStorage.getItem("filtres") || "{}") || {}; } catch { /* ignoré */ }
+  // Anciens réglages : onglets Expos / Enfants / Carte / Agenda / Favoris en bas de l'écran (avant décembre 2026).
+  if (o.onglet) {
+    if (["carte", "agenda"].includes(o.onglet)) { o.affichage ??= o.onglet; o.section ??= "expos"; } else o.section ??= o.onglet;
+    delete o.onglet;
+  }
+  if (!["", "aujourdhui", "demain", "weekend", "date"].includes(o.quand)) delete o.quand;
+  if (!["expos", "enfants", "favoris"].includes(o.section)) delete o.section;
+  if (!["liste", "carte", "agenda"].includes(o.affichage)) delete o.affichage;
+  Object.assign(etat, Object.fromEntries(Object.entries(o).filter(([k]) => CLES_FILTRES.includes(k))));
 }
 
-function remplirSelect(sel, valeurs, libelle = (v) => v) {
-  sel.insertAdjacentHTML("beforeend", valeurs.map((v) => `<option value="${esc(v)}">${esc(libelle(v))}</option>`).join(""));
+/* Questions simples (« Quand ? », « Prix »…) : une rangée de boutons ; chacun ouvre un panneau de choix. */
+const TRIS = { fin: "Ferment bientôt d'abord", prochain: "Prochaine ouverture d'abord", nouveau: "Plus récentes d'abord",
+  az: "Ordre alphabétique", note: "Mieux notées par la presse" };
+const QUESTIONS = {
+  quand: { libelle: "Quand ?", icone: "agenda", nom: "quand", titre: "Quand voulez-vous y aller ?",
+    aide: "Seulement ce qui est ouvert ce jour-là (ou qui a un créneau).", cles: ["quand", "quandDate", "creneauxLibres"] },
+  prix: { libelle: "Prix", icone: "prix", nom: "prix", titre: "Combien voulez-vous dépenser ?", cles: ["gratuit"] },
+  age: { libelle: "Quel âge ?", icone: "enfant", nom: "âge", titre: "Quel âge a l'enfant ?",
+    aide: "Les activités ouvertes à cet âge (ou sans âge minimum indiqué).", cles: ["age"] },
+  ou: { libelle: "Où ?", icone: "itineraire", nom: "où", titre: "Dans quel arrondissement ?", cles: ["arr"] },
+  theme: { libelle: "Thème", icone: "theme", nom: "thème", titre: "Quel thème ?", cles: ["theme"] },
+  plus: { libelle: "Plus", icone: "reglages", nom: "plus", titre: "Autres filtres", cles: ["fermeBientot", "enfants", "evenements", "gratuit"] },
+  tri: { titre: "Dans quel ordre ?", cles: ["tri"] },
+};
+const PAR_DEFAUT = { quand: "", quandDate: "", creneauxLibres: false, gratuit: false, age: "", arr: "", theme: "",
+  fermeBientot: false, enfants: false, evenements: false, tri: "fin" };
+function questionsVisibles() {
+  return etat.section === "enfants" ? ["quand", "age", "ou", "theme", "plus"] : ["quand", "prix", "ou", "theme", "plus"];
+}
+function libelleAge(a) { return a === "0" ? "Moins d'un an" : `${a} an${a > 1 ? "s" : ""}`; }
+function libelleArr(cp) { return /^75/.test(cp) ? `Paris ${arrLibelle(cp)}` : cp; }
+// Filtres du panneau « Plus » selon la section : [clé, libellé].
+function optionsPlus() {
+  const o = [["fermeBientot", "Ferme dans moins de 2 semaines"]];
+  if (etat.section === "expos") o.push(["enfants", "Adaptées aux enfants"], ["evenements", "Inclure les rencontres et visites guidées"]);
+  if (etat.section === "enfants") o.push(["gratuit", "Gratuites seulement"]);
+  return o;
+}
+// Valeur affichée sur le bouton d'une question active (null : question sans réponse).
+function valeurQuestion(q) {
+  if (q === "quand") {
+    const quand = { aujourdhui: "Aujourd'hui", demain: "Demain", weekend: "Ce week-end" }[etat.quand]
+      || (etat.quand === "date" && etat.quandDate ? fmtJour(etat.quandDate) : "");
+    return quand ? quand + (etat.creneauxLibres ? " · places libres" : "") : etat.creneauxLibres ? "Places libres" : null;
+  }
+  if (q === "prix") return etat.gratuit ? "Gratuit" : null;
+  if (q === "age") return etat.age !== "" ? libelleAge(etat.age) : null;
+  if (q === "ou") return etat.arr ? libelleArr(etat.arr) : null;
+  if (q === "theme") return etat.theme || null;
+  if (q === "plus") { const n = optionsPlus().filter(([k]) => etat[k]).length; return n ? `Plus · ${n}` : null; }
+  return null;
+}
+
+function majCommandes() {
+  document.querySelectorAll(".sections button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.section === etat.section)));
+  document.querySelectorAll(".affichages button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.affichage === etat.affichage)));
+  const actives = questionsVisibles().filter((q) => valeurQuestion(q));
+  $("#questions").innerHTML = questionsVisibles().map((q) => {
+    const Q = QUESTIONS[q], v = valeurQuestion(q);
+    const texte = q === "plus" ? esc(v || "Plus") : v ? `<strong>${esc(v)}</strong>` : `${esc(Q.libelle)} <span class="fleche" aria-hidden="true">▾</span>`;
+    return `<span class="q-groupe"><button class="q ${v ? "on" : ""}" data-q="${q}" aria-haspopup="dialog">${icone(Q.icone)}<span>${texte}</span></button>${
+      v && q !== "plus" ? `<button class="q-x" data-retirer="${q}" aria-label="Retirer : ${esc(Q.nom)}">✕</button>` : ""}</span>`;
+  }).join("") + (actives.length ? `<button class="lien tout-effacer" data-tout-effacer>Tout effacer</button>` : "");
+}
+
+function effacer(q) {
+  for (const k of QUESTIONS[q].cles) {
+    if (q === "plus" && !optionsPlus().some(([c]) => c === k)) continue;
+    etat[k] = PAR_DEFAUT[k];
+  }
+}
+
+let questionOuverte = null;
+function ouvrirQuestion(q) {
+  questionOuverte = q;
+  const Q = QUESTIONS[q], d = etat.donnees, now = maintenantParis(), today = now.slice(0, 10);
+  const radio = (valeur, libelle, coche, detail = "") => `<label class="option ${coche ? "on" : ""}"><input type="radio" name="choix" value="${esc(valeur)}" aria-label="${esc(libelle)}" ${coche ? "checked" : ""}>
+    <span>${esc(libelle)}${detail ? ` <small>· ${esc(detail)}</small>` : ""}</span></label>`;
+  const caseACocher = (cle, libelle) => `<label class="option case ${etat[cle] ? "on" : ""}"><input type="checkbox" data-cle="${cle}" aria-label="${esc(libelle)}" ${etat[cle] ? "checked" : ""}>
+    <span>${esc(libelle)}</span></label>`;
+  let choix = "";
+  if (q === "quand") {
+    const j = dateObj(today).getUTCDay();
+    const samedi = j === 0 ? today : ajouterJours(today, (6 - j) % 7);
+    const we = j === 0 ? fmtJour(today) : `${fmtJour(samedi)} et ${fmtJour(ajouterJours(samedi, 1))}`;
+    choix = radio("", "Peu importe", !etat.quand) + radio("aujourdhui", "Aujourd'hui", etat.quand === "aujourdhui", fmtJour(today))
+      + radio("demain", "Demain", etat.quand === "demain", fmtJour(ajouterJours(today, 1)))
+      + radio("weekend", "Ce week-end", etat.quand === "weekend", we)
+      + `<label class="option ${etat.quand === "date" ? "on" : ""}"><input type="radio" name="choix" value="date" aria-label="Une autre date" ${etat.quand === "date" ? "checked" : ""}>
+          <span>Une autre date</span><input type="date" class="choix-date" aria-label="Choisir une date" min="${today}" value="${esc(etat.quandDate)}"></label>`
+      + `<div class="separateur"></div>` + caseACocher("creneauxLibres", "Seulement s'il reste des places");
+  } else if (q === "prix") {
+    choix = radio("", "Peu importe", !etat.gratuit) + radio("gratuit", "Gratuit seulement", etat.gratuit);
+  } else if (q === "age") {
+    choix = radio("", "Peu importe", etat.age === "") + Array.from({ length: 17 }, (_, i) => String(i)).map((a) => radio(a, libelleAge(a), etat.age === a)).join("");
+  } else if (q === "ou") {
+    const arrs = [...new Set(d.items.map((i) => i.arrondissement).filter(Boolean))].sort();
+    choix = radio("", "Peu importe", !etat.arr) + arrs.map((a) => radio(a, libelleArr(a), etat.arr === a)).join("");
+  } else if (q === "theme") {
+    const themes = [...new Set(d.items.flatMap((i) => i.themes || []))].filter((t) => t !== "Autre").sort((a, b) => a.localeCompare(b, "fr"));
+    choix = radio("", "Peu importe", !etat.theme) + themes.map((t) => radio(t, t, etat.theme === t)).join("");
+  } else if (q === "plus") {
+    choix = optionsPlus().map(([cle, libelle]) => caseACocher(cle, libelle)).join("");
+  } else if (q === "tri") {
+    choix = Object.entries(TRIS).map(([v, l]) => radio(v, l, etat.tri === v)).join("");
+  }
+  const dlg = $("#feuille");
+  dlg.innerHTML = `<div class="poignee" aria-hidden="true"></div>
+    <h2 id="feuille-titre">${esc(Q.titre)}</h2>${Q.aide ? `<p class="feuille-aide">${esc(Q.aide)}</p>` : ""}
+    <div class="choix">${choix}</div>
+    <div class="feuille-boutons"><button type="button" class="btn feuille-effacer">Effacer</button>
+      <button type="button" class="btn principal feuille-voir"></button></div>`;
+  majVoir();
+  if (!dlg.open) dlg.showModal();
+}
+
+// Le grand bouton du panneau annonce le nombre de résultats avec les choix en cours.
+function majVoir() {
+  const n = filtrer(maintenantParis()).length;
+  $("#feuille .feuille-voir").textContent = `Voir ${nomResultats(n)}`;
+  $("#feuille").querySelectorAll(".option").forEach((o) => o.classList.toggle("on", !!o.querySelector("input:checked")));
+}
+
+function choixQuestion(e) {
+  const q = questionOuverte, cible = e.target;
+  if (cible.dataset.cle) etat[cible.dataset.cle] = cible.checked;
+  else if (cible.classList.contains("choix-date")) {
+    etat.quandDate = cible.value;
+    etat.quand = cible.value ? "date" : "";
+    const r = $("#feuille").querySelector('input[value="date"]'); if (r) r.checked = !!cible.value;
+  } else if (cible.name === "choix") {
+    const v = cible.value;
+    if (q === "quand") { etat.quand = v; if (v === "date" && !etat.quandDate) etat.quand = ""; }
+    else if (q === "prix") etat.gratuit = v === "gratuit";
+    else if (q === "age") etat.age = v;
+    else if (q === "ou") etat.arr = v;
+    else if (q === "theme") etat.theme = v;
+    else if (q === "tri") etat.tri = v;
+  }
+  afficher();
+  majVoir();
 }
 
 function brancher() {
-  const d = etat.donnees;
-  remplirSelect($("#f-theme"), [...new Set(d.items.flatMap((i) => i.themes || []))].filter((t) => t !== "Autre").sort());
-  remplirSelect($("#f-arr"), [...new Set(d.items.map((i) => i.arrondissement).filter(Boolean))].sort(), (cp) => /^75/.test(cp) ? `Paris ${arrLibelle(cp)}` : cp);
-  remplirSelect($("#f-age"), Array.from({ length: 17 }, (_, i) => String(i)), (a) => a === "0" ? "Moins d'un an" : `${a} an${a > 1 ? "s" : ""}`);
-  const champs = { "#f-theme": "theme", "#f-arr": "arr", "#f-age": "age", "#f-tri": "tri" };
-  for (const [sel, cle] of Object.entries(champs)) {
-    $(sel).value = etat[cle];
-    $(sel).addEventListener("change", (e) => { etat[cle] = e.target.value; afficher(); });
-  }
   $("#q").value = etat.q;
   let minuterie;
   $("#q").addEventListener("input", (e) => { clearTimeout(minuterie); minuterie = setTimeout(() => { etat.q = e.target.value; afficher(); }, 150); });
-  $("#btn-filtres").addEventListener("click", () => {
-    const f = $("#filtres"); f.hidden = !f.hidden; $("#btn-filtres").setAttribute("aria-expanded", String(!f.hidden));
+  document.querySelector(".sections").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-section]"); if (!b) return;
+    etat.section = b.dataset.section; window.scrollTo(0, 0); afficher();
   });
-  $("#reinit").addEventListener("click", () => {
-    Object.assign(etat, { q: "", quand: "", gratuit: false, fermeBientot: false, creneauxLibres: false, enfants: false, evenements: false, theme: "", arr: "", age: "", tri: "fin" });
-    for (const [sel, cle] of Object.entries(champs)) $(sel).value = etat[cle];
-    $("#q").value = "";
-    afficher();
+  document.querySelector(".affichages").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-affichage]"); if (!b) return;
+    etat.affichage = b.dataset.affichage; afficher();
   });
-  $("#puces").addEventListener("click", (e) => {
-    const b = e.target.closest(".puce"); if (!b) return;
-    const f = b.dataset.filtre;
-    if (f === "quand") etat.quand = etat.quand === b.dataset.valeur ? "" : b.dataset.valeur;
-    else etat[f] = !etat[f];
-    afficher();
+  $("#questions").addEventListener("click", (e) => {
+    const q = e.target.closest("[data-q]")?.dataset.q;
+    const retirer = e.target.closest("[data-retirer]")?.dataset.retirer;
+    if (q) ouvrirQuestion(q);
+    else if (retirer) { effacer(retirer); afficher(); }
+    else if (e.target.closest("[data-tout-effacer]")) {
+      Object.assign(etat, PAR_DEFAUT, { q: "", tri: etat.tri });
+      $("#q").value = "";
+      afficher();
+    }
   });
-  document.querySelector(".onglets").addEventListener("click", (e) => {
-    const b = e.target.closest("button[data-onglet]"); if (!b) return;
-    etat.onglet = b.dataset.onglet; window.scrollTo(0, 0); afficher();
+  $("#btn-tri").addEventListener("click", () => ouvrirQuestion("tri"));
+  const feuille = $("#feuille");
+  feuille.addEventListener("change", choixQuestion);
+  feuille.addEventListener("click", (e) => {
+    if (e.target === feuille || e.target.closest(".feuille-voir")) feuille.close();
+    else if (e.target.closest(".feuille-effacer")) { effacer(questionOuverte); afficher(); ouvrirQuestion(questionOuverte); }
   });
   // Clics sur les cartes, l'agenda et la fiche
   document.body.addEventListener("click", (e) => {
