@@ -15,7 +15,7 @@ import urllib.robotparser
 from datetime import date, datetime, timedelta
 
 from . import http
-from .model import PARIS, Item, Slot, classer, completer_lieu, rattacher, strip_html
+from .model import PARIS, Item, Slot, ajouter_images, classer, completer_lieu, rattacher, strip_html
 
 BROWSER_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36"
 JOURS_HORAIRES = 30
@@ -83,6 +83,7 @@ def collect(config: dict | None, existants: list[Item] | None = None, pause: flo
             fiche = rattacher(titre, config["lieu"], None, existants)
             if fiche:
                 fiche.creneaux_temps_reel = True
+                ajouter_images(fiche, item.image)  # le visuel de la billetterie s'ajoute à celui de la fiche
                 cible = fiche
             else:
                 completer_lieu(item, existants)

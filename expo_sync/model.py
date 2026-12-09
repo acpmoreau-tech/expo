@@ -42,6 +42,7 @@ class Item:
     billetterie: dict | None = None  # {"url", "raison"} quand les créneaux ne peuvent pas être lus
     critiques: list[dict] = field(default_factory=list)  # notes de la presse : {"source", "note", "sur", "url"}
     credit: str = ""  # crédit de la photo
+    images: list[str] = field(default_factory=list)  # autres photos (description, billetteries rattachées)
     masque: bool = False  # billet général du lieu, déjà recopié sur ses expositions : pas de fiche à part
 
 
@@ -60,6 +61,34 @@ class Slot:
     seances: int | None = None
     places: int | None = None  # places restantes, quand la billetterie les donne
     notion: bool = True  # False : détail heure par heure, réservé à l'application web
+
+
+MAX_PHOTOS = 8
+IMG_SRC_RE = re.compile(r"""<img\b[^>]*?\bsrc=["']([^"']+)["']""", re.I)
+
+
+def images_html(texte: str | None) -> list[str]:
+    """Adresses des images d'un texte HTML (description open data)."""
+    return IMG_SRC_RE.findall(texte or "")
+
+
+def ajouter_images(item: "Item", urls) -> None:
+    """Ajoute des photos à une fiche : adresses complètes seulement, en https, sans doublon ; la première devient
+    l'image principale si la fiche n'en a pas."""
+    if isinstance(urls, str):
+        urls = [urls]
+    for u in urls or []:
+        if not isinstance(u, str):
+            continue
+        u = html.unescape(u.strip())
+        if u.startswith("http://"):
+            u = "https://" + u[len("http://"):]
+        if not u.startswith("https://") or u == item.image or u in item.images:
+            continue
+        if not item.image:
+            item.image = u
+        elif len(item.images) < MAX_PHOTOS - 1:
+            item.images.append(u)
 
 
 def strip_html(text: str | None, limit: int = 1900) -> str:

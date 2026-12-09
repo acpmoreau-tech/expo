@@ -6,7 +6,7 @@ import re
 from datetime import date, datetime, timedelta
 
 from . import http
-from .model import PARIS, Item, Slot, fold, strip_html
+from .model import PARIS, Item, Slot, ajouter_images, fold, images_html, strip_html
 
 DATASET = "https://opendata.paris.fr/api/explore/v2.1/catalog/datasets/que-faire-a-paris-"
 
@@ -111,7 +111,7 @@ def normalise(rec: dict, lieux: list[str]) -> Item | None:
         fin = debut
     latlon = rec.get("lat_lon") or {}
     zipcode = (rec.get("address_zipcode") or "").strip()
-    return Item(
+    item = Item(
         id=f"qfap:{rec.get('id') or rec.get('event_id')}",
         titre=strip_html(rec.get("title"), 200) or "(sans titre)",
         type=item_type,
@@ -137,6 +137,8 @@ def normalise(rec: dict, lieux: list[str]) -> Item | None:
         image=rec.get("cover_url") or None,
         credit=strip_html(rec.get("cover_credit"), 120),
     )
+    ajouter_images(item, images_html(rec.get("description")))
+    return item
 
 
 def collect(lieux: list[str], horizon_jours: int = 30) -> tuple[list[Item], list[Slot]]:

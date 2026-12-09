@@ -112,6 +112,7 @@ def main() -> int:
     print(f"Collecte : {len(items)} expositions/activités, {len(slots)} créneaux, {len(erreurs)} erreur(s)")
     for e in erreurs:
         print(f"  ! {e}")
+    print(f"Photos : {sum(1 for i in items if i.images and not i.masque)} fiche(s) avec plusieurs photos")
 
     if items:  # on ne remplace pas les données de l'application par un export vide
         hotes = hotes_en_erreur(load_json(ROOT / "config" / "billetteries.json", {}), erreurs)

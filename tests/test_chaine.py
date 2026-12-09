@@ -65,6 +65,9 @@ def enregistrements_opendata() -> list[dict]:
             "price_detail": "Plein tarif : 12,50 €", "access_type": "conseillée",
             "access_link": "https://exemple.test/resa", "url": "https://exemple.test/1001",
             "lead_text": "Un parcours <i>immersif</i>.", "cover_url": "https://exemple.test/1001.jpg",
+            # Images de la description : gardées (sans doublon de la couverture ni image sans adresse complète).
+            "description": '<p>Texte.</p><img src="https://exemple.test/1001.jpg"><img alt="x" src="https://exemple.test/1001-salle.jpg" />'
+                           '<img src="/relative.png"><img src="http://exemple.test/1001-detail.jpg">',
             "occurrences": ";".join(_occ(_jour(i), "09:00", "18:00") for i in range(0, 3)),
         },
         {  # Conférence étiquetée « Expo » : courte et peu de dates → « Événement »
@@ -97,7 +100,7 @@ def enregistrements_opendata() -> list[dict]:
             "address_name": "Musée des Arts décoratifs", "address_zipcode": "75001",
             "lat_lon": {"lat": 48.8631, "lon": 2.3331},
             "date_start": _utc(_jour(-30)), "date_end": _utc(_jour(90)), "price_type": "payant",
-            "access_type": "conseillée", "url": "https://madparis.test/look",
+            "access_type": "conseillée", "url": "https://madparis.test/look", "cover_url": "https://exemple.test/1007.jpg",
         },
         {  # Exposition du Grand Palais : places restantes par jour
             "id": "1008", "title": "Cézanne et nous", "qfap_tags": "Expo;Peinture",
@@ -172,13 +175,14 @@ def horaires_secutix(jour: date, horaires: list[tuple[str, str]]) -> str:
             f'<div id="timeSlotsContainer"><ul class="semantic-no-styling">{lignes}</ul></div>')
 
 
-def page_secutix(nom: str = "Kandinsky", jours=None, selection=None, horaires=None, lieu="Centre Pompidou") -> str:
+def page_secutix(nom: str = "Kandinsky", jours=None, selection=None, horaires=None, lieu="Centre Pompidou",
+                 images=("https://exemple.test/k.jpg",)) -> str:
     jours = jours or [(_jour(-1), "GOOD"), (_jour(0), "SOLD_OUT"), (_jour(2), "GOOD"), (_jour(4), "LOW"),
                       (_jour(20), "GOOD")]
     cal = ",".join(f"{{\n\t\tperformanceDate:'{d:%d.%m.%Y}',\n\t\tnumPerformances:{n + 3},\n\t\t"
                    f"availability:'{a}',\n\t\tadvantage:false}}" for n, (d, a) in enumerate(jours))
     evenement = {"@type": "Event", "name": nom, "location": {"name": lieu,
-                 "address": "Place Georges-Pompidou, 75004 Paris"}, "image": ["https://exemple.test/k.jpg"],
+                 "address": "Place Georges-Pompidou, 75004 Paris"}, "image": list(images),
                  "description": "Rétrospective."}
     selection = selection or _jour(2)
     horaires = horaires or [("10:00", "available"), ("10:30", "limited"), ("11:00", "sold_out")]
@@ -371,8 +375,8 @@ class ChaineComplete(unittest.TestCase):
         if url == f"{POMPIDOU}/selection/timeslotpass?productId=501&date={_jour(20):%d.%m.%Y}":
             return page_secutix(selection=_jour(20), horaires=[("16:00", "available")]).encode()
         if url == f"{POMPIDOU}/selection/timeslotpass?productId=503":  # même billet, autre période
-            return page_secutix(jours=[(_jour(30), "GOOD")], selection=_jour(30),
-                                horaires=[("10:00", "available")]).encode()
+            return page_secutix(jours=[(_jour(30), "GOOD")], selection=_jour(30), horaires=[("10:00", "available")],
+                                images=["https://exemple.test/k.jpg", "https://exemple.test/k-salle.jpg"]).encode()
         if url == f"{POMPIDOU}/selection/timeslotpass?productId=504":  # exclu par la configuration (titre)
             return page_secutix("Anniversaire 6-12 ans - Les pirates", jours=[(_jour(2), "GOOD")]).encode()
         if url == f"{POMPIDOU}/selection/timeslotpass?productId=505":  # exclu par la configuration (lieu)
@@ -557,6 +561,20 @@ class ChaineComplete(unittest.TestCase):
         self.assertNotIn("billetterie", k)  # créneaux lus : pas de renvoi vers la billetterie
         self.assertNotIn("billetterie", par_id["qfap:1009"])
         self.assertEqual(k["image"], "https://exemple.test/k.jpg")
+        # Plusieurs photos : celles de toutes les périodes d'un même billet, sans doublon.
+        self.assertEqual(k["images"], ["https://exemple.test/k.jpg", "https://exemple.test/k-salle.jpg"])
+        # Fiche open data : couverture puis images de la description (adresses complètes, en https).
+        self.assertEqual(expo["image"], "https://exemple.test/1001.jpg")
+        self.assertEqual(expo["images"], ["https://exemple.test/1001.jpg", "https://exemple.test/1001-salle.jpg",
+                                          "https://exemple.test/1001-detail.jpg"])
+        # Billet rattaché à une fiche open data : son visuel s'ajoute à la couverture de la fiche.
+        self.assertEqual(par_id["qfap:1007"]["images"], ["https://exemple.test/1007.jpg",
+                                                         "https://billetterie.test-mad.fr/medias/731.png"])
+        # Le billet général d'un lieu ne donne pas sa photo aux expositions qui reçoivent ses créneaux.
+        self.assertNotIn("images", par_id["qfap:1009"])
+        self.assertNotIn("image", par_id["qfap:1009"])
+        # Une seule photo : pas de liste.
+        self.assertNotIn("images", par_id[visite_mad])
         self.assertEqual(k["lieu"], "Centre Pompidou")
         for rattachee in ("qfap:1006", "qfap:1007", "qfap:1008", "qfap:1009"):
             self.assertTrue(par_id[rattachee].get("tempsReel"), rattachee)
@@ -680,6 +698,10 @@ class ChaineComplete(unittest.TestCase):
         self.export.write_text(json.dumps(vieux), encoding="utf-8")
         self.lancer("--dry-run")
         self.assertEqual(pompidou(self.lire_export()), [])
+
+    def test_journal_compte_les_fiches_a_plusieurs_photos(self):
+        sortie = self.lancer("--dry-run")
+        self.assertIn("Photos : 3 fiche(s) avec plusieurs photos", sortie)
 
     def test_releve_repris_expire_3_jours_apres_sa_lecture(self):
         # Une billetterie en file plusieurs jours de suite : les créneaux repris gardent la date de leur lecture

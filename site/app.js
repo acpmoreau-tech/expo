@@ -411,7 +411,7 @@ function ouvrirFiche(id) {
   choixFiche = null;
   const dlg = $("#fiche");
   dlg.innerHTML = `<form method="dialog"><button class="fermer" aria-label="Fermer">✕</button></form>
-    ${it.image ? `<img class="banniere" src="${esc(it.image)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}
+    ${photosHtml(it)}
     <div class="fiche-corps">
       ${it.credit ? `<p class="credit">Photo : ${esc(it.credit)}</p>` : ""}
       <p class="type">${esc(it.type)}${(it.themes || []).filter((t) => t !== "Autre").map((t) => ` · ${esc(t)}`).join("")}</p>
@@ -448,11 +448,52 @@ function ouvrirFiche(id) {
     </div>`;
   dlg.dataset.id = it.id;
   dlg._jours = jours;
+  const galerie = dlg.querySelector(".galerie");
+  if (galerie) galerie.querySelector(".galerie-piste").addEventListener("scroll", () => majGalerie(galerie), { passive: true });
   const premier = jours.find((j) => LIBRE.has(j.dispo)) || jours[0];
   if (premier) choisirJour(premier.jour);
   if (!dlg.open) dlg.showModal();
   dlg.scrollTop = 0;
   history.replaceState(null, "", `#f=${encodeURIComponent(it.id)}`);
+}
+
+/* Photos de la fiche : une seule en bandeau ; plusieurs dans une galerie qu'on fait défiler (doigt, flèches). */
+function photosHtml(it) {
+  const photos = (it.images || []).length > 1 ? it.images : it.image ? [it.image] : [];
+  if (photos.length < 2) {
+    return photos.length ? `<img class="banniere" src="${esc(photos[0])}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : "";
+  }
+  return `<div class="galerie" role="group" aria-label="Photos">
+      <div class="galerie-piste">${photos.map((u, i) => `<img src="${esc(u)}" alt="Photo ${i + 1} sur ${photos.length}" ${i ? 'loading="lazy"' : ""} referrerpolicy="no-referrer" onerror="photoManquante(this)">`).join("")}</div>
+      <button type="button" class="galerie-fleche galerie-prec" aria-label="Photo précédente" disabled>‹</button>
+      <button type="button" class="galerie-fleche galerie-suiv" aria-label="Photo suivante">›</button>
+      <p class="galerie-compte" aria-live="polite">1 / ${photos.length}</p>
+    </div>`;
+}
+
+/* Photo introuvable : retirée de la galerie (et la galerie entière s'il n'en reste aucune). */
+function photoManquante(img) {
+  const galerie = img.closest(".galerie");
+  img.remove();
+  if (galerie && !galerie.querySelector(".galerie-piste img")) galerie.remove();
+  else if (galerie) majGalerie(galerie);
+}
+
+function majGalerie(galerie) {
+  const piste = galerie.querySelector(".galerie-piste");
+  const n = piste.querySelectorAll("img").length;
+  const i = Math.min(n - 1, Math.round(piste.scrollLeft / Math.max(1, piste.clientWidth)));
+  galerie.querySelector(".galerie-compte").textContent = `${i + 1} / ${n}`;
+  galerie.querySelector(".galerie-prec").disabled = i <= 0;
+  galerie.querySelector(".galerie-suiv").disabled = i >= n - 1;
+  galerie.querySelector(".galerie-compte").hidden = galerie.querySelector(".galerie-prec").hidden =
+    galerie.querySelector(".galerie-suiv").hidden = n < 2;
+}
+
+function defilerGalerie(galerie, sens) {
+  const piste = galerie.querySelector(".galerie-piste");
+  const i = Math.round(piste.scrollLeft / Math.max(1, piste.clientWidth)) + sens;
+  piste.scrollTo({ left: i * piste.clientWidth, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 }
 
 /* Calendrier du mois : une pastille par jour (libre, peu de places, complet, à vérifier) ; un jour touché
@@ -764,6 +805,8 @@ function brancher() {
     const dlg = $("#fiche");
     if (e.target === dlg) dlg.close();
     const it = etat.donnees.items.find((x) => x.id === dlg.dataset.id);
+    const fleche = e.target.closest(".galerie-fleche");
+    if (fleche) defilerGalerie(fleche.closest(".galerie"), fleche.classList.contains("galerie-suiv") ? 1 : -1);
     const suite = e.target.closest(".lire-suite");
     if (suite) { suite.previousElementSibling.classList.remove("replie"); suite.remove(); }
     const jour = e.target.closest(".jour-cal");
