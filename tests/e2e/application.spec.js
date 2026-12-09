@@ -23,8 +23,19 @@ async function ouvrir(page, { erreurDonnees = false, erreurs = null } = {}) {
 const resume = (page) => page.locator("#resume");
 const cartes = (page) => page.locator("#vue-liste .carte");
 const carteNommee = (page, titre) => cartes(page).filter({ has: page.getByRole("heading", { name: titre }) });
-const onglet = (page, nom) => page.locator(`.onglets button[data-onglet="${nom}"]`);
-const puce = (page, texte) => page.locator("#puces .puce", { hasText: texte });
+// En haut : ce qu'on cherche (sections), puis des questions simples (filtres), puis la façon d'afficher.
+const section = (page, nom) => page.locator(`.sections button[data-section="${nom}"]`);
+const affichage = (page, nom) => page.locator(`.affichages button[data-affichage="${nom}"]`);
+const question = (page, nom) => page.locator(`.questions button[data-q="${nom}"]`);
+const feuille = (page) => page.locator("#feuille");
+// Ouvre une question, coche un choix et referme le panneau avec son grand bouton.
+async function choisir(page, q, ...choix) {
+  await question(page, q).click();
+  await expect(feuille(page)).toBeVisible();
+  for (const c of choix) await feuille(page).getByLabel(c, { exact: true }).check();
+  await feuille(page).locator(".feuille-voir").click();
+  await expect(feuille(page)).toBeHidden();
+}
 
 test.describe("Onglet Expos", () => {
   test("affiche les expositions en cours, triées par date de fermeture", async ({ page }) => {
@@ -66,56 +77,129 @@ test.describe("Onglet Expos", () => {
     await expect(page.locator("#vide")).toBeVisible();
   });
 
-  const PUCES = [
+  test("pas de barre d'onglets en bas : sections en haut, affichage à côté du nombre de résultats", async ({ page }) => {
+    await ouvrir(page);
+    await expect(page.locator(".onglets")).toHaveCount(0);
+    await expect(section(page, "expos")).toHaveAttribute("aria-pressed", "true");
+    await expect(section(page, "expos")).toHaveText("Expositions");
+    await expect(section(page, "enfants")).toHaveText("Enfants");
+    await expect(section(page, "favoris")).toHaveText("Mes favoris");
+    await expect(affichage(page, "liste")).toHaveAttribute("aria-pressed", "true");
+    for (const nom of ["expos", "enfants", "favoris"]) await expect(section(page, nom)).toBeInViewport();
+    for (const nom of ["quand", "prix", "ou"]) await expect(question(page, nom)).toBeInViewport({ ratio: 1 });
+  });
+
+  const QUAND = [
     ["Aujourd'hui", ["Monet, les Nymphéas"]],
-    ["Dans 48 h", ["Monet, les Nymphéas", "Kandinsky en temps réel", "Photographies du Nord"]],
-    ["Gratuit", ["Photographies du Nord"]],
-    ["Ferme bientôt", ["Monet, les Nymphéas"]],
-    ["Créneaux libres", ["Kandinsky en temps réel"]],
-    ["Adapté aux enfants", ["Voyage immersif"]],
+    ["Demain", ["Monet, les Nymphéas", "Kandinsky en temps réel", "Photographies du Nord"]],
+    ["Ce week-end", ["Voyage immersif", "Kandinsky en temps réel"]],
   ];
-  for (const [nom, attendus] of PUCES) {
-    test(`filtre rapide « ${nom} »`, async ({ page }) => {
+  for (const [nom, attendus] of QUAND) {
+    test(`« Quand ? » : ${nom}`, async ({ page }) => {
       await ouvrir(page);
-      await puce(page, nom).click();
-      await expect(puce(page, nom)).toHaveClass(/\bon\b/);
+      await choisir(page, "quand", nom);
       await expect(cartes(page).locator("h2")).toHaveText(attendus);
-      await puce(page, nom).click(); // second appui : filtre retiré
+      // La question montre le choix ; la croix l'enlève.
+      await expect(question(page, "quand")).toHaveClass(/\bon\b/);
+      await expect(question(page, "quand")).toContainText(nom);
+      await page.getByRole("button", { name: "Retirer : quand" }).click();
       await expect(resume(page)).toHaveText("4 expositions");
+      await expect(question(page, "quand")).not.toHaveClass(/\bon\b/);
     });
   }
 
-  test("« Rencontres, visites » ajoute les événements", async ({ page }) => {
+  test("« Quand ? » : une date précise, et seulement s'il reste des places", async ({ page }) => {
     await ouvrir(page);
-    await puce(page, "Rencontres").click();
+    await question(page, "quand").click();
+    await feuille(page).getByLabel("Choisir une date").fill("2026-12-13");
+    await expect(feuille(page).locator(".feuille-voir")).toHaveText("Voir 1 exposition");
+    await feuille(page).locator(".feuille-voir").click();
+    await expect(cartes(page).locator("h2")).toHaveText(["Voyage immersif"]);
+    await expect(question(page, "quand")).toContainText("dim. 13 déc.");
+
+    await choisir(page, "quand", "Ce week-end", "Seulement s'il reste des places");
+    await expect(cartes(page).locator("h2")).toHaveText(["Kandinsky en temps réel"]);
+    // Sans date : les expositions avec des créneaux libres.
+    await choisir(page, "quand", "Peu importe");
+    await expect(cartes(page).locator("h2")).toHaveText(["Kandinsky en temps réel"]);
+  });
+
+  test("le panneau annonce le nombre de résultats et « Effacer » remet la question à zéro", async ({ page }) => {
+    await ouvrir(page);
+    await question(page, "prix").click();
+    await expect(feuille(page).getByRole("heading")).toHaveText("Combien voulez-vous dépenser ?");
+    await feuille(page).getByLabel("Gratuit seulement").check();
+    await expect(feuille(page).locator(".feuille-voir")).toHaveText("Voir 1 exposition");
+    await feuille(page).getByRole("button", { name: "Effacer" }).click();
+    await expect(feuille(page).locator(".feuille-voir")).toHaveText("Voir 4 expositions");
+    await expect(feuille(page).getByLabel("Peu importe")).toBeChecked();
+  });
+
+  test("Prix, Où ?, Thème, puis « Tout effacer »", async ({ page }) => {
+    await ouvrir(page);
+    await choisir(page, "prix", "Gratuit seulement");
+    await expect(cartes(page).locator("h2")).toHaveText(["Photographies du Nord"]);
+    await expect(question(page, "prix")).toContainText("Gratuit");
+    await page.getByRole("button", { name: "Retirer : prix" }).click();
+
+    await choisir(page, "ou", "Paris 4e");
+    await expect(cartes(page).locator("h2")).toHaveText(["Kandinsky en temps réel", "Photographies du Nord"]);
+    await expect(question(page, "ou")).toContainText("Paris 4e");
+    await choisir(page, "theme", "Photo");
+    await expect(cartes(page).locator("h2")).toHaveText(["Photographies du Nord"]);
+    await page.getByRole("button", { name: "Tout effacer" }).click();
+    await expect(resume(page)).toHaveText("4 expositions");
+    await expect(page.getByRole("button", { name: "Tout effacer" })).toBeHidden();
+  });
+
+  test("« Plus » : ferme bientôt, adapté aux enfants, rencontres et visites", async ({ page }) => {
+    await ouvrir(page);
+    await choisir(page, "plus", "Ferme dans moins de 2 semaines");
+    await expect(cartes(page).locator("h2")).toHaveText(["Monet, les Nymphéas"]);
+    await expect(question(page, "plus")).toHaveText(/Plus · 1/);
+    await question(page, "plus").click();
+    await feuille(page).getByLabel("Ferme dans moins de 2 semaines").uncheck();
+    await feuille(page).getByLabel("Adaptées aux enfants").check();
+    await feuille(page).locator(".feuille-voir").click();
+    await expect(cartes(page).locator("h2")).toHaveText(["Voyage immersif"]);
+    await page.getByRole("button", { name: "Tout effacer" }).click();
+    await choisir(page, "plus", "Inclure les rencontres et visites guidées");
     await expect(resume(page)).toHaveText("5 fiches");
     await expect(carteNommee(page, "Conférence sur Monet")).toBeVisible();
   });
 
-  test("filtres avancés : arrondissement, thème, tri, puis « Tout effacer »", async ({ page }) => {
+  test("tri : on touche l'ordre affiché à côté du nombre de résultats", async ({ page }) => {
     await ouvrir(page);
-    await page.locator("#btn-filtres").click();
-    await expect(page.locator("#filtres")).toBeVisible();
-    await page.locator("#f-arr").selectOption({ label: "Paris 4e" });
-    await expect(cartes(page).locator("h2")).toHaveText(["Kandinsky en temps réel", "Photographies du Nord"]);
-    await expect(page.locator("#nb-filtres")).toHaveText("1");
-    await page.locator("#f-theme").selectOption("Photo");
-    await expect(cartes(page).locator("h2")).toHaveText(["Photographies du Nord"]);
-    await page.locator("#reinit").click();
-    await page.locator("#f-tri").selectOption("az");
+    await expect(page.locator("#btn-tri")).toHaveText("Ferment bientôt d'abord");
+    await page.locator("#btn-tri").click();
+    await feuille(page).getByLabel("Ordre alphabétique").check();
+    await feuille(page).locator(".feuille-voir").click();
+    await expect(page.locator("#btn-tri")).toHaveText("Ordre alphabétique");
     await expect(cartes(page).locator("h2")).toHaveText([
       "Kandinsky en temps réel", "Monet, les Nymphéas", "Photographies du Nord", "Voyage immersif",
     ]);
-    await expect(page.locator("#nb-filtres")).toBeHidden();
   });
 
-  test("les filtres sont mémorisés après rechargement", async ({ page }) => {
+  test("les filtres et l'affichage sont mémorisés après rechargement", async ({ page }) => {
     await ouvrir(page);
-    await puce(page, "Gratuit").click();
+    await choisir(page, "prix", "Gratuit seulement");
     await expect(resume(page)).toHaveText("1 exposition");
     await page.reload();
     await expect(resume(page)).toHaveText("1 exposition");
-    await expect(puce(page, "Gratuit")).toHaveClass(/\bon\b/);
+    await expect(question(page, "prix")).toHaveClass(/\bon\b/);
+  });
+
+  test("anciens réglages (onglet Carte mémorisé) : section Expositions, affichage Carte", async ({ page }) => {
+    await page.addInitScript(() => {
+      if (!sessionStorage.getItem("fait")) {
+        localStorage.setItem("filtres", JSON.stringify({ onglet: "carte", quand: "48h" }));
+        sessionStorage.setItem("fait", "1");
+      }
+    });
+    await ouvrir(page);
+    await expect(section(page, "expos")).toHaveAttribute("aria-pressed", "true");
+    await expect(affichage(page, "carte")).toHaveAttribute("aria-pressed", "true");
+    await expect(question(page, "quand")).not.toHaveClass(/\bon\b/);
   });
 });
 
@@ -219,8 +303,9 @@ test.describe("Notes de la presse", () => {
 
   test("tri « Mieux notées » : les expositions notées d'abord", async ({ page }) => {
     await ouvrir(page);
-    await page.locator("#btn-filtres").click();
-    await page.locator("#f-tri").selectOption("note");
+    await page.locator("#btn-tri").click();
+    await feuille(page).getByLabel("Mieux notées par la presse").check();
+    await feuille(page).locator(".feuille-voir").click();
     await expect(cartes(page).locator("h2")).toHaveText([
       "Photographies du Nord", "Voyage immersif", "Monet, les Nymphéas", "Kandinsky en temps réel",
     ]);
@@ -230,15 +315,15 @@ test.describe("Notes de la presse", () => {
 test.describe("Favoris", () => {
   test("ajout depuis une carte, liste Favoris, conservation après rechargement, retrait", async ({ page }) => {
     await ouvrir(page);
-    await onglet(page, "favoris").click();
+    await section(page, "favoris").click();
     await expect(resume(page)).toContainText("0 favori");
 
-    await onglet(page, "expos").click();
+    await section(page, "expos").click();
     const bouton = carteNommee(page, "Photographies du Nord").getByRole("button", { name: "Favori" });
     await bouton.click();
     await expect(bouton).toHaveAttribute("aria-pressed", "true");
 
-    await onglet(page, "favoris").click();
+    await section(page, "favoris").click();
     await expect(resume(page)).toHaveText("1 favori");
     await expect(cartes(page).locator("h2")).toHaveText(["Photographies du Nord"]);
 
@@ -261,16 +346,18 @@ test.describe("Favoris", () => {
 test.describe("Onglet Enfants", () => {
   test("liste les activités et filtre par âge", async ({ page }) => {
     await ouvrir(page);
-    await onglet(page, "enfants").click();
+    await section(page, "enfants").click();
     await expect(resume(page)).toHaveText("3 activités");
     await expect(cartes(page).locator("h2")).toHaveText(["Voyage immersif", "Atelier modelage", "Éveil des tout-petits"]);
     await expect(carteNommee(page, "Atelier modelage").locator(".badges")).toContainText("Dès 6 ans");
-    // Les puces propres à l'onglet Expos sont masquées.
-    await expect(puce(page, "Adapté aux enfants")).toBeHidden();
-
-    await page.locator("#btn-filtres").click();
-    await page.locator("#f-age").selectOption({ label: "3 ans" });
+    // Une question « Quel âge ? » à la place de « Prix ».
+    await expect(question(page, "prix")).toHaveCount(0);
+    await choisir(page, "age", "3 ans");
     await expect(cartes(page).locator("h2")).toHaveText(["Voyage immersif", "Éveil des tout-petits"]);
+    await expect(question(page, "age")).toContainText("3 ans");
+    // Retour aux expositions : l'âge ne s'y applique pas.
+    await section(page, "expos").click();
+    await expect(resume(page)).toHaveText("4 expositions");
   });
 });
 
@@ -279,7 +366,8 @@ test.describe("Onglet Agenda", () => {
 
   test("regroupe par jour créneaux, ouvertures et derniers jours", async ({ page }) => {
     await ouvrir(page);
-    await onglet(page, "agenda").click();
+    await choisir(page, "plus", "Inclure les rencontres et visites guidées");
+    await affichage(page, "agenda").click();
     const agenda = page.locator("#vue-agenda");
     await expect(agenda.locator("summary").first()).toHaveText("Aujourd'hui");
     // Jours complets masqués par défaut (reste l'ouverture de l'exposition).
@@ -293,17 +381,20 @@ test.describe("Onglet Agenda", () => {
     await expect(jour(page, "lundi 14 déc.").locator("li", { hasText: "Kandinsky" }).locator(".quand")).toHaveText("10 horaires");
     await expect(jour(page, "samedi 12 déc.")).toContainText("Disponible");
     await expect(jour(page, "samedi 12 déc.")).toContainText("Conférence sur Monet");
-    await expect(jour(page, "dimanche 13 déc.")).toContainText("14h00");
-    await expect(jour(page, "dimanche 13 déc.")).toContainText("Voir billetterie");
     await expect(jour(page, "mardi 15 déc.").locator("li", { hasText: "Monet, les Nymphéas" })).toContainText("Dernier jour");
 
+    // Section Enfants : l'agenda des activités pour enfants.
+    await section(page, "enfants").click();
+    await expect(affichage(page, "agenda")).toHaveAttribute("aria-pressed", "true");
+    await expect(jour(page, "dimanche 13 déc.")).toContainText("14h00");
+    await expect(jour(page, "dimanche 13 déc.")).toContainText("Voir billetterie");
     await agenda.locator("li", { hasText: "Atelier modelage" }).click();
     await expect(page.locator("#fiche").getByRole("heading", { name: "Atelier modelage" })).toBeVisible();
   });
 
   test("jours complets sur demande, journées repliables", async ({ page }) => {
     await ouvrir(page);
-    await onglet(page, "agenda").click();
+    await affichage(page, "agenda").click();
     await page.getByLabel("Afficher les jours complets").check();
     await expect(jour(page, "Aujourd'hui")).toContainText("Complet");
     await expect(jour(page, "Aujourd'hui")).toContainText("4 séances");
@@ -311,11 +402,11 @@ test.describe("Onglet Agenda", () => {
     await expect(jour(page, "Demain")).toBeHidden();
   });
 
-  test("« Créneaux libres » masque aussi les jours complets", async ({ page }) => {
+  test("« Seulement s'il reste des places » masque aussi les jours complets", async ({ page }) => {
     await ouvrir(page);
-    await onglet(page, "agenda").click();
+    await affichage(page, "agenda").click();
     await page.getByLabel("Afficher les jours complets").check();
-    await puce(page, "Créneaux libres").click();
+    await choisir(page, "quand", "Seulement s'il reste des places");
     const agenda = page.locator("#vue-agenda");
     await expect(jour(page, "Aujourd'hui")).not.toContainText("séances");
     await expect(agenda.locator(".dispo", { hasText: "Complet" })).toHaveCount(0);
@@ -324,13 +415,16 @@ test.describe("Onglet Agenda", () => {
 
   test("filtre « Mes favoris » et saut à une date", async ({ page }) => {
     await ouvrir(page);
-    await onglet(page, "enfants").click();
+    await section(page, "enfants").click();
     await carteNommee(page, "Atelier modelage").getByRole("button", { name: "Favori" }).click();
-    await onglet(page, "agenda").click();
+    await affichage(page, "agenda").click();
     await page.getByLabel("Mes favoris seulement").check();
     const agenda = page.locator("#vue-agenda");
     await expect(agenda.locator("li")).toHaveText([/Atelier modelage/]);
     await page.getByLabel("Mes favoris seulement").uncheck();
+    // L'affichage Agenda est gardé quand on change de section.
+    await section(page, "expos").click();
+    await expect(affichage(page, "agenda")).toHaveAttribute("aria-pressed", "true");
     await page.getByLabel("Aller au").fill("2026-12-15");
     await expect(page.locator('#vue-agenda summary:text-is("mardi 15 déc.")')).toBeInViewport();
   });
@@ -339,10 +433,12 @@ test.describe("Onglet Agenda", () => {
 test.describe("Onglet Carte", () => {
   test("regroupe les fiches par lieu et ouvre une fiche depuis une bulle", async ({ page }) => {
     await ouvrir(page);
-    await onglet(page, "carte").click();
-    await expect(resume(page)).toHaveText("6 lieux · 7 fiches");
+    await choisir(page, "plus", "Inclure les rencontres et visites guidées");
+    await affichage(page, "carte").click();
+    await expect(resume(page)).toHaveText("4 lieux · 5 fiches");
+    await expect(page.locator("#btn-tri")).toBeHidden(); // pas d'ordre sur une carte
     const marqueurs = page.locator(".marqueur");
-    await expect(marqueurs).toHaveCount(6);
+    await expect(marqueurs).toHaveCount(4);
     const orangerie = marqueurs.filter({ hasText: "2" });
     await expect(orangerie).toHaveCount(1);
     await orangerie.click();
@@ -358,13 +454,23 @@ test("message clair si les données ne se chargent pas", async ({ page }) => {
   await expect(resume(page)).toHaveText("Impossible de charger les données. Vérifiez la connexion puis rechargez la page.");
 });
 
-test("aucune erreur JavaScript pendant un tour des onglets", async ({ page }) => {
+test("aucune erreur JavaScript pendant un tour des sections, affichages et questions", async ({ page }) => {
   const erreurs = [];
   page.on("pageerror", (e) => erreurs.push(e.message));
   await ouvrir(page);
-  for (const nom of ["enfants", "carte", "agenda", "favoris", "expos"]) {
-    await onglet(page, nom).click();
-    await expect(onglet(page, nom)).toHaveClass(/actif/);
+  for (const s of ["enfants", "favoris", "expos"]) {
+    await section(page, s).click();
+    await expect(section(page, s)).toHaveAttribute("aria-pressed", "true");
+    for (const a of ["carte", "agenda", "liste"]) {
+      await affichage(page, a).click();
+      await expect(affichage(page, a)).toHaveAttribute("aria-pressed", "true");
+    }
+  }
+  for (const q of ["quand", "prix", "ou", "theme", "plus"]) {
+    await question(page, q).click();
+    await expect(feuille(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(feuille(page)).toBeHidden();
   }
   expect(erreurs).toEqual([]);
 });
@@ -448,12 +554,6 @@ test.describe("Sources et informations", () => {
     await expect(fiche.getByRole("button", { name: "Lire la suite" })).toHaveCount(0);
   });
 
-  test("tous les raccourcis de filtre sont visibles sans faire défiler", async ({ page }) => {
-    await ouvrir(page);
-    for (const texte of ["Aujourd'hui", "Dans 48 h", "Gratuit", "Ferme bientôt", "Créneaux libres"]) {
-      await expect(puce(page, texte)).toBeInViewport({ ratio: 1 });
-    }
-  });
 });
 
 test.describe("Confort sur téléphone", () => {
@@ -476,10 +576,10 @@ test.describe("Confort sur téléphone", () => {
     await expect(liste).toHaveClass(telephone ? /^(?!.*compacte)/ : /compacte/);
   });
 
-  test("icônes dessinées : pas d'emoji dans la barre des onglets", async ({ page }) => {
+  test("icônes dessinées : pas d'emoji dans les questions", async ({ page }) => {
     await ouvrir(page);
-    await expect(page.locator(".onglets svg")).toHaveCount(5);
-    const texte = await page.locator(".onglets").innerText();
+    await expect(page.locator(".questions svg").first()).toBeVisible();
+    const texte = await page.locator(".questions").innerText();
     expect(texte).not.toMatch(/\p{Extended_Pictographic}/u);
   });
 

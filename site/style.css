@@ -23,35 +23,70 @@
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--fond); color: var(--texte);
-  padding-bottom: calc(68px + env(safe-area-inset-bottom)); }
+  padding-bottom: env(safe-area-inset-bottom); }
 button, input, select { font: inherit; color: inherit; }
 a { color: var(--bleu); }
 .icone { width: 1.4em; height: 1.4em; display: block; }
 
-.entete { position: sticky; top: 0; z-index: 500; background: var(--accent); color: #fff; padding: calc(10px + env(safe-area-inset-top)) 14px 10px; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+.entete { background: var(--accent); color: #fff; padding: calc(10px + env(safe-area-inset-top)) 14px 0; }
 .entete-ligne { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; max-width: 1200px; margin: 0 auto; }
 h1 { font-size: 1.25rem; margin: 0 0 8px; letter-spacing: .01em; }
 .maj { font-size: .75rem; opacity: .75; }
 .entete-infos { display: flex; align-items: center; gap: 6px; }
 .btn-apropos { border: 0; background: transparent; color: #fff; font-size: 1.1rem; line-height: 1; padding: 2px 4px; cursor: pointer; opacity: .85; }
 .alerte-sources { background: var(--alerte-fond); border: 1px solid var(--alerte-bord); color: var(--alerte-texte); border-radius: 10px; padding: 8px 12px; font-size: .85rem; margin: 2px 2px 10px; }
-.recherche { display: flex; gap: 8px; max-width: 1200px; margin: 0 auto; }
-.recherche input { flex: 1; min-width: 0; border: 0; border-radius: 10px; padding: 10px 12px; background: var(--carte); color: var(--texte); }
-.btn-filtres { border: 1px solid rgba(255,255,255,.4); background: transparent; color: #fff; border-radius: 10px; padding: 0 12px; cursor: pointer; white-space: nowrap; }
-.pastille { display: inline-block; min-width: 1.3em; padding: 0 4px; border-radius: 99px; background: var(--or); color: var(--accent); font-size: .8rem; font-weight: 700; }
-.puces { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 0 2px; max-width: 1200px; margin: 0 auto; }
-.puces::-webkit-scrollbar { display: none; }
-.puce { flex: none; border: 1px solid rgba(255,255,255,.35); background: transparent; color: #fff; border-radius: 99px; padding: 5px 12px; font-size: .88rem; cursor: pointer; }
-.puce.on { background: var(--or); border-color: var(--or); color: var(--accent); font-weight: 600; }
-.filtres { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; padding: 12px 0 4px; max-width: 1200px; margin: 0 auto; align-items: end; }
-.filtres[hidden] { display: none; }
-.filtres label { display: flex; flex-direction: column; font-size: .8rem; gap: 3px; opacity: .95; }
-.filtres select { border: 0; border-radius: 8px; padding: 8px; background: var(--carte); color: var(--texte); }
+/* Ce qu'on cherche : trois sections en haut, soulignées quand elles sont choisies. */
+.sections { display: flex; max-width: 1200px; margin: 6px auto 0; }
+.sections button { flex: 1; max-width: 220px; border: 0; border-bottom: 3px solid transparent; background: none; color: rgba(255,255,255,.72);
+  padding: 10px 4px 11px; font: inherit; font-weight: 600; cursor: pointer; }
+.sections button[aria-pressed="true"] { color: #fff; border-bottom-color: var(--or); }
+/* Recherche et questions simples (« Quand ? », « Prix »…), sous l'en-tête. */
+.zone-filtres { max-width: 1200px; margin: 0 auto; padding: 12px 12px 0; }
+.recherche { display: flex; }
+.recherche input { flex: 1; min-width: 0; border: 1px solid var(--bord); border-radius: 12px; padding: 11px 13px; background: var(--carte); color: var(--texte); font: inherit; }
+.questions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 0 2px; }
+.q-groupe { display: inline-flex; align-items: stretch; }
+.q { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--bord); background: var(--carte); color: var(--texte);
+  border-radius: 99px; padding: 7px 13px; font: inherit; font-size: .9rem; cursor: pointer; white-space: nowrap; }
+.q .icone { width: 18px; height: 18px; }
+.q .fleche { font-size: .7rem; color: var(--doux); }
+.q.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.q-groupe .q.on:has(+ .q-x) { border-radius: 99px 0 0 99px; padding-right: 8px; }
+.q-x { border: 1px solid var(--accent); border-left: 1px solid rgba(255,255,255,.25); background: var(--accent); color: #fff; border-radius: 0 99px 99px 0;
+  padding: 0 11px 0 8px; cursor: pointer; font-size: .85rem; }
+.lien.tout-effacer { color: var(--lien); font-size: .88rem; }
+@media (prefers-color-scheme: dark) { .q.on, .q-x { background: var(--or); border-color: var(--or); color: #1f2948; } }
+/* Panneau de choix d'une question : monte du bas de l'écran sur téléphone, centré sur ordinateur. */
+.feuille { border: 0; padding: 10px 18px calc(18px + env(safe-area-inset-bottom)); width: min(520px, 100vw); max-width: 100vw;
+  max-height: 85vh; max-height: 85dvh; overflow: auto; border-radius: 18px; background: var(--carte); color: var(--texte); box-shadow: 0 10px 40px rgba(0,0,0,.35); }
+.feuille::backdrop { background: rgba(20,24,40,.5); }
+.poignee { width: 42px; height: 5px; border-radius: 3px; background: var(--bord); margin: 0 auto 12px; }
+.feuille h2 { margin: 0 0 4px; font-size: 1.15rem; }
+.feuille-aide { margin: 0 0 12px; color: var(--doux); font-size: .88rem; }
+.choix { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.option { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--bord); border-radius: 12px; cursor: pointer; }
+.option input[type="radio"], .option input[type="checkbox"] { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); flex: none; }
+.option span { flex: 1; }
+.option small { color: var(--doux); }
+.option.on { border: 2px solid var(--accent); padding: 11px 13px; font-weight: 600; }
+.choix-date { border: 1px solid var(--bord); border-radius: 8px; padding: 6px 8px; font: inherit; background: var(--carte); color: var(--texte); }
+.separateur { height: 1px; background: var(--bord); margin: 4px 0; }
+.feuille-boutons { position: sticky; bottom: 0; display: flex; gap: 10px; padding-top: 14px; background: var(--carte); }
+.feuille-boutons .btn { flex: 1; text-align: center; padding: 12px; font-weight: 600; }
 .lien { background: none; border: 0; color: var(--or); text-decoration: underline; cursor: pointer; padding: 8px 0; justify-self: start; }
 
 main { max-width: 1200px; margin: 0 auto; padding: 10px 12px 20px; }
-.barre-resume { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 2px 2px 10px; }
-.resume { color: var(--doux); font-size: .88rem; margin: 0; }
+.barre-resume { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 2px 2px 8px; flex-wrap: wrap; }
+.resume-texte { margin: 0; font-size: .9rem; color: var(--doux); flex: 1 1 auto; }
+.resume { color: var(--texte); font-weight: 600; }
+.btn-tri { border: 0; background: none; color: var(--doux); font: inherit; cursor: pointer; padding: 4px 0; }
+.btn-tri::before { content: "· "; }
+.btn-tri::after { content: " ▾"; font-size: .75em; }
+/* Façon d'afficher : liste, carte ou agenda (sélecteur à trois boutons). */
+.affichages { display: flex; background: var(--gris); border-radius: 10px; padding: 3px; }
+.affichages button { border: 0; background: none; color: var(--gris-texte); padding: 6px 12px; border-radius: 8px; font: inherit; font-size: .85rem; cursor: pointer; }
+.affichages button[aria-pressed="true"] { background: var(--carte); color: var(--texte); font-weight: 700; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+
 .btn-vue { flex: none; border: 1px solid var(--bord); background: var(--carte); border-radius: 99px; padding: 4px 12px; font-size: .82rem; cursor: pointer; }
 .btn-vue[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
 .vide { text-align: center; color: var(--doux); padding: 40px 10px; }
@@ -85,7 +120,7 @@ main { max-width: 1200px; margin: 0 auto; padding: 10px 12px 20px; }
 .critiques .etoiles { color: #c99a06; font-size: 1.05rem; letter-spacing: .05em; }
 
 #vue-carte { margin: 0 -12px; }
-#carte { height: calc(100vh - 230px); height: calc(100dvh - 230px); min-height: 320px; }
+#carte { height: calc(100vh - 260px); height: calc(100dvh - 260px); min-height: 320px; }
 .marqueur { width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: #fff; border: 2px solid var(--or); display: grid; place-items: center; font-size: .8rem; font-weight: 700; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
 .popup { margin: 6px 0 0; padding-left: 18px; max-height: 220px; overflow: auto; }
 .popup li { margin: 3px 0; }
@@ -108,11 +143,6 @@ main { max-width: 1200px; margin: 0 auto; padding: 10px 12px 20px; }
 .dispo.moyen { background: var(--moyen-fond); color: var(--moyen); }
 .dispo.ko { background: var(--ko-fond); color: var(--rouge); }
 
-.onglets { position: fixed; bottom: 0; left: 0; right: 0; z-index: 600; display: flex; justify-content: center; background: var(--carte); border-top: 1px solid var(--bord); padding-bottom: env(safe-area-inset-bottom); }
-.onglets button { flex: 1; max-width: 140px; border: 0; background: none; padding: 8px 2px 10px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: .74rem; color: var(--doux); cursor: pointer; }
-.onglets button .icone { width: 24px; height: 24px; }
-.onglets button.actif { color: var(--lien); font-weight: 700; }
-.onglets button.actif .icone { stroke-width: 2.3; }
 
 .fiche { background: var(--carte); color: var(--texte); width: min(720px, 100vw); max-height: 92vh; max-height: 92dvh; padding: 0; border: 0; border-radius: var(--rayon); box-shadow: 0 10px 40px rgba(0,0,0,.35); overflow: auto; }
 .fiche::backdrop { background: rgba(20,24,40,.55); }
@@ -212,13 +242,11 @@ main { max-width: 1200px; margin: 0 auto; padding: 10px 12px 20px; }
 .compacte .badge:nth-child(n+3) { display: none; }
 
 @media (max-width: 600px) {
-  /* Téléphone : l'en-tête défile avec la page (il reste accessible en remontant) et les raccourcis sont plus compacts. */
-  .entete { position: static; }
-  .puces { gap: 5px; }
-  .puce { padding: 4px 10px; font-size: .82rem; }
+  /* Téléphone : panneaux de choix collés en bas de l'écran. */
+  .feuille { margin: auto 0 0; width: 100vw; border-radius: 18px 18px 0 0; }
+  /* Nombre de résultats et ordre sur une ligne ; affichage et vue compacte sur la suivante. */
+  .resume-texte { flex-basis: 100%; }
+  .btn-vue { margin-left: auto; }
   .fiche { width: 100vw; max-width: 100vw; max-height: 100dvh; height: 100dvh; margin: 0; border-radius: 0; }
   .grille { gap: 12px; }
-}
-@media (min-width: 900px) {
-  .onglets { top: auto; }
 }
