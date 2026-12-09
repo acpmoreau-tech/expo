@@ -648,6 +648,8 @@ class ChaineComplete(unittest.TestCase):
         (self.racine / "config" / "billetteries.json").write_text(json.dumps(config), encoding="utf-8")
         sortie = self.lancer("--dry-run")
         self.assertIn("! Musées en file : file d'attente active, boutique ignorée aujourd'hui", sortie)
+        # Le journal dit vers quel serveur la billetterie a renvoyé le robot, et après combien de pages lues.
+        self.assertIn("Musées en file : renvoi vers peak.test-secutix.com après 1 page(s) lue(s)", sortie)
         d = self.lire_export()
         self.assertEqual(len(d["erreurs"]), 1)
         self.assertIn("secutix:billetterie.test-pompidou.fr:501", {i["id"] for i in d["items"]})
@@ -678,6 +680,71 @@ class ChaineComplete(unittest.TestCase):
         self.export.write_text(json.dumps(vieux), encoding="utf-8")
         self.lancer("--dry-run")
         self.assertEqual(pompidou(self.lire_export()), [])
+
+    def test_releve_repris_expire_3_jours_apres_sa_lecture(self):
+        # Une billetterie en file plusieurs jours de suite : les créneaux repris gardent la date de leur lecture
+        # réelle et ne sont plus repris quand cette lecture date de plus de 3 jours.
+        self.lancer("--dry-run")
+        self.pompidou_en_file = True
+        self.lancer("--dry-run")
+        d = self.lire_export()
+        self.assertTrue(any(POMPIDOU in c.get("lien", "") for c in d["creneaux"]))
+        for c in d["creneaux"]:
+            if "releve" in c:
+                c["releve"] = "2000-01-01T07:00"
+        self.export.write_text(json.dumps(d), encoding="utf-8")
+        self.lancer("--dry-run")
+        self.assertFalse(any(POMPIDOU in c.get("lien", "") for c in self.lire_export()["creneaux"]))
+
+    def test_rattrapage_de_nuit_relit_seulement_les_billetteries_en_erreur(self):
+        self.lancer("--dry-run")
+        self.pompidou_en_file = True
+        self.lancer("--dry-run")
+        matin = self.lire_export()
+        self.pompidou_en_file = False
+        self.requetes.clear()
+        self.emails.clear()
+        sortie = self.lancer("--rattrapage")  # sans jeton Notion : le rattrapage ne touche ni Notion ni l'e-mail
+        self.assertIn("Rattrapage : Centre Pompidou", sortie)
+        nuit = self.lire_export()
+        # Seuls l'open data (fiches) et la billetterie en erreur sont relus.
+        self.assertTrue(any(u.startswith(POMPIDOU) for u in self.requetes))
+        for autre in (MAD, ORSAY, GP, TELERAMA, NOTION_API):
+            self.assertFalse(any(u.startswith(autre) for u in self.requetes), autre)
+        self.assertEqual(self.emails, [])
+        self.assertEqual(nuit["erreurs"], [])
+        pompidou = [c for c in nuit["creneaux"] if POMPIDOU in c.get("lien", "")]
+        self.assertTrue(pompidou)
+        self.assertFalse(any("releve" in c for c in pompidou), "créneaux relus cette nuit")
+        # Les autres billetteries gardent le relevé du matin, daté.
+        mad_matin = sorted((c["item"], c["debut"]) for c in matin["creneaux"] if "test-mad" in c.get("lien", ""))
+        mad_nuit = [c for c in nuit["creneaux"] if "test-mad" in c.get("lien", "")]
+        self.assertEqual(sorted((c["item"], c["debut"]) for c in mad_nuit), mad_matin)
+        self.assertTrue(all(c["releve"] == matin["genere"] for c in mad_nuit))
+        # Fiches propres aux billetteries et notes de la presse conservées.
+        self.assertTrue({i["id"] for i in matin["items"]} <= {i["id"] for i in nuit["items"]})
+        self.assertEqual({i["id"] for i in nuit["items"] if i.get("critiques")}, {"qfap:1008"})
+
+    def test_rattrapage_toujours_en_file_garde_le_releve(self):
+        self.lancer("--dry-run")
+        self.pompidou_en_file = True
+        self.lancer("--dry-run")
+        matin = self.lire_export()
+        self.lancer("--rattrapage")
+        nuit = self.lire_export()
+        self.assertEqual(nuit["erreurs"], matin["erreurs"])
+        def pompidou(d):
+            return sorted((c["item"], c["debut"], c.get("releve")) for c in d["creneaux"] if POMPIDOU in c.get("lien", ""))
+        self.assertEqual(pompidou(nuit), pompidou(matin))
+
+    def test_rattrapage_sans_erreur_ne_fait_rien(self):
+        self.lancer("--dry-run")
+        avant = self.export.read_text(encoding="utf-8")
+        self.requetes.clear()
+        sortie = self.lancer("--rattrapage")
+        self.assertIn("Rien à rattraper", sortie)
+        self.assertEqual(self.requetes, [])
+        self.assertEqual(self.export.read_text(encoding="utf-8"), avant)
 
     def test_synchro_notion_complete_puis_idempotente(self):
         env = {"NOTION_TOKEN": "jeton-de-test", "GMAIL_USER": "moi@exemple.test", "GMAIL_APP_PASSWORD": "x"}

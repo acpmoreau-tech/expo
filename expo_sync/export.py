@@ -88,16 +88,18 @@ def _reprendre(precedent: dict, payload: dict, hotes: set[str], aujourd_hui: dat
     """Billetterie indisponible aujourd'hui (file d'attente, panne) : on garde ses créneaux du relevé précédent
     pour les jours qu'aucune source n'a donnés aujourd'hui, avec la date de ce relevé (« releve »)."""
     genere = precedent.get("genere") or ""
-    try:
-        age = (aujourd_hui - date.fromisoformat(genere[:10])).days
-    except ValueError:
-        return
-    if age > REPRISE_JOURS:
-        return
+
+    def recent(releve: str) -> bool:  # lecture réelle de moins de REPRISE_JOURS jours
+        try:
+            return (aujourd_hui - date.fromisoformat(releve[:10])).days <= REPRISE_JOURS
+        except ValueError:
+            return False
+
     deja = {(c["item"], c["debut"][:10]) for c in payload["creneaux"]}
+    # Un créneau déjà repris garde la date de sa lecture réelle (plusieurs jours de file d'attente de suite).
     repris = [dict(c, releve=c.get("releve", genere)) for c in precedent.get("creneaux", [])
               if _hote(c.get("lien")) in hotes and c["debut"][:10] >= aujourd_hui.isoformat()
-              and (c["item"], c["debut"][:10]) not in deja]
+              and (c["item"], c["debut"][:10]) not in deja and recent(c.get("releve", genere))]
     if not repris:
         return
     concernes = {c["item"] for c in repris}
