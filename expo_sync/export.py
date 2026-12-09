@@ -58,6 +58,7 @@ def _item(it: Item, limite: datetime) -> dict:
         "description": it.description,
         "image": it.image,
         "credit": it.credit,
+        "images": [it.image, *it.images] if it.image and it.images else None,  # galerie : seulement si plusieurs
         "tempsReel": it.creneaux_temps_reel,
         "billetterie": it.billetterie,
         "critiques": it.critiques,

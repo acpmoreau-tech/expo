@@ -25,7 +25,7 @@ import urllib.robotparser
 from datetime import date, datetime, timedelta
 
 from . import http
-from .model import PARIS, Item, Slot, classer, completer_lieu, fold, lieu_proche, rattacher, strip_html
+from .model import PARIS, Item, Slot, ajouter_images, classer, completer_lieu, fold, lieu_proche, rattacher, strip_html
 
 BROWSER_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36"
 JOURS_HORAIRES = 30  # détail heure par heure sur les 30 prochains jours (une page par jour non complet)
@@ -124,9 +124,8 @@ def parse_product(page: str, *, base: str, product_id: str, lieu_defaut: str) ->
     lieu = location.get("name") or (parts[0] if len(parts) > 1 else lieu_defaut)
     url = f"{base}/selection/timeslotpass?productId={product_id}"
     item_id = f"secutix:{base.split('//')[1]}:{product_id}"
-    image = event.get("image")
-    if isinstance(image, list):
-        image = image[0] if image else None
+    images = event.get("image")
+    images = images if isinstance(images, list) else [images]
     description = strip_html(event.get("description"))
     slots = []
     for dd, mm, yyyy, nb, avail in CAL_RE.findall(page):
@@ -156,12 +155,12 @@ def parse_product(page: str, *, base: str, product_id: str, lieu_defaut: str) ->
         page=url,
         adresse=location.get("address") or "",
         description=description,
-        image=image if isinstance(image, str) else None,
         creneaux_temps_reel=True,
         themes=["Autre"],
         enfants=enfants,
         age_min=age,
     )
+    ajouter_images(item, images)
     return item, slots
 
 
@@ -210,13 +209,17 @@ def collect(boutiques: list[dict], existants: list[Item] | None = None, pause: f
                 if not jours or any(m in fold(f"{item.titre} {item.lieu} {item.adresse}") for m in exclure):
                     continue
                 fiche = rattacher(item.titre, item.lieu, f"productId={pid}", existants)
+                general = bool(b.get("billet_general")) and fold(b["billet_general"]) in fold(item.titre)
                 if fiche:  # créneaux portés par la fiche open data
                     fiche.creneaux_temps_reel = True
+                    if not general:  # le visuel du billet s'ajoute à celui de la fiche
+                        ajouter_images(fiche, [item.image, *item.images])
                     for s in jours:
                         s.item_id, s.id, s.lieu = fiche.id, s.id.replace(item.id, fiche.id), fiche.lieu
                     cible = fiche
                 elif (fold(item.titre), fold(item.lieu)) in deja:
                     cible = deja[(fold(item.titre), fold(item.lieu))]
+                    ajouter_images(cible, [item.image, *item.images])  # même billet, autre période
                     for s in jours:
                         s.item_id, s.id = cible.id, s.id.replace(item.id, cible.id)
                     cible.debut = min(d for d in (cible.debut, item.debut) if d) if (cible.debut or item.debut) else None

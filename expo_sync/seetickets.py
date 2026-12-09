@@ -24,7 +24,7 @@ import urllib.robotparser
 from datetime import date, datetime, timedelta
 
 from . import http
-from .model import PARIS, Item, Slot, classer, completer_lieu, fold, rattacher
+from .model import PARIS, Item, Slot, ajouter_images, classer, completer_lieu, fold, rattacher
 from .secutix import _partager_billet_general
 
 JOURS_HORAIRES = 30
@@ -126,6 +126,8 @@ def collect(boutiques: list[dict] | None, existants: list[Item] | None = None, p
                 fiche = rattacher(titre, b["lieu"], None, existants)
                 if fiche:
                     fiche.creneaux_temps_reel = True
+                    if not general:  # le visuel du billet s'ajoute à celui de la fiche
+                        ajouter_images(fiche, image)
                     cible = fiche
                 else:
                     completer_lieu(item, existants)

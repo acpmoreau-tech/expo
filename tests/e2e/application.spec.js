@@ -399,6 +399,38 @@ test.describe("Sources et informations", () => {
     await expect(apropos).toBeHidden();
   });
 
+  test("plusieurs photos : galerie à faire défiler dans la fiche", async ({ page }) => {
+    await ouvrir(page);
+    await carteNommee(page, "Photographies du Nord").locator("h2").click();
+    const fiche = page.locator("#fiche");
+    const galerie = fiche.locator(".galerie");
+    await expect(galerie).toBeVisible();
+    await expect(galerie.locator("img")).toHaveCount(3);
+    await expect(fiche.locator(".banniere")).toHaveCount(0);
+    const compte = galerie.locator(".galerie-compte");
+    await expect(compte).toHaveText("1 / 3");
+    const precedente = galerie.getByRole("button", { name: "Photo précédente" });
+    const suivante = galerie.getByRole("button", { name: "Photo suivante" });
+    await expect(precedente).toBeDisabled();
+    await suivante.click();
+    await expect(compte).toHaveText("2 / 3");
+    await suivante.click();
+    await expect(compte).toHaveText("3 / 3");
+    await expect(suivante).toBeDisabled();
+    await precedente.click();
+    await expect(compte).toHaveText("2 / 3");
+    // Glisser du doigt (défilement de la bande de photos) met aussi le compteur à jour.
+    await galerie.locator(".galerie-piste").evaluate((el) => { el.scrollLeft = 0; });
+    await expect(compte).toHaveText("1 / 3");
+    // Le crédit photo reste affiché.
+    await expect(fiche.locator(".credit")).toHaveText("Photo : © Maison européenne de la photographie");
+    // Une seule photo : pas de galerie, la photo en bandeau comme avant.
+    await fiche.getByRole("button", { name: "Fermer" }).click();
+    await carteNommee(page, "Kandinsky en temps réel").locator("h2").click();
+    await expect(fiche.locator(".banniere")).toHaveAttribute("src", "icons/icon-192.png");
+    await expect(fiche.locator(".galerie")).toHaveCount(0);
+  });
+
   test("description longue repliée, crédit de la photo", async ({ page }) => {
     await ouvrir(page);
     await carteNommee(page, "Photographies du Nord").locator("h2").click();

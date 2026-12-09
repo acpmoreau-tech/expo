@@ -118,6 +118,16 @@ main { max-width: 1200px; margin: 0 auto; padding: 10px 12px 20px; }
 .fiche::backdrop { background: rgba(20,24,40,.55); }
 .fermer { position: sticky; top: 8px; float: right; margin: 8px 8px -46px 0; z-index: 2; width: 38px; height: 38px; border-radius: 50%; border: 0; background: rgba(255,255,255,.95); color: #1d2133; cursor: pointer; font-size: 1.1rem; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
 .banniere { width: 100%; max-height: 320px; object-fit: cover; display: block; }
+/* Galerie de photos : bande qu'on fait défiler (une photo à la fois), flèches et compteur par-dessus. */
+.galerie { position: relative; }
+.galerie-piste { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.galerie-piste::-webkit-scrollbar { display: none; }
+.galerie-piste img { flex: 0 0 100%; width: 100%; height: 320px; max-height: 45vh; object-fit: cover; scroll-snap-align: start; display: block; }
+.galerie-fleche { position: absolute; top: 50%; transform: translateY(-50%); width: 38px; height: 38px; border-radius: 50%; border: 0; background: rgba(255,255,255,.92); color: #1d2133; font-size: 1.5rem; line-height: 1; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
+.galerie-fleche:disabled { opacity: 0; pointer-events: none; }
+.galerie-prec { left: 8px; }
+.galerie-suiv { right: 8px; }
+.galerie-compte { position: absolute; bottom: 8px; right: 10px; margin: 0; padding: 2px 9px; border-radius: 999px; background: rgba(0,0,0,.6); color: #fff; font-size: .78rem; }
 .fiche-corps { padding: 14px 18px 22px; }
 .fiche h2 { margin: 4px 0 6px; font-size: 1.35rem; line-height: 1.25; }
 .fiche h3 { margin: 20px 0 6px; font-size: 1rem; }

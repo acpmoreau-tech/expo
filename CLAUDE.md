@@ -119,6 +119,13 @@ jours ou semaines). Une **section enfants** liste les ateliers et visites pour e
   retire les lignes publicitaires des descriptions. Thèmes open data reconnus par expressions régulières à mots
   entiers (« art moderne » n'est plus « Mode »). `Item.credit` = crédit photo open data (`cover_credit`).
   `Item.masque` : billet général (titre « Billet… »/« Entrée… ») déjà recopié sur les expos du lieu → pas exporté.
+- Photos (2026-12-09) : l'open data ne donne qu'une couverture (`cover_url`). `model.ajouter_images()` ajoute
+  `Item.images` (https seulement, sans doublon, 8 au plus) : images `<img>` de la `description` open data, visuels
+  des billets rattachés à une fiche (SecuTix : toutes les images du JSON-LD et des autres périodes d'un même billet ;
+  MAD et See Tickets : og:image), jamais celui d'un billet général. Export `images` (toutes, principale en tête)
+  seulement s'il y en a plusieurs ; journal « Photos : N fiche(s) avec plusieurs photos ». Pas de photos prises
+  sur les sites des musées (formats variés, pas de licence libre). Application : `.galerie` dans la fiche (bande
+  `scroll-snap`, flèches « Photo précédente/suivante », compteur « 1 / N », photo introuvable retirée).
 - `notion.py` : synchro vers Notion (API `Notion-Version: 2022-06-28`, ~3 req/s). Upsert par la colonne
   « ID source » ; n'écrit que ce qui change (empreintes dans `data/etat.json`, commité par le workflow).
   **Ne modifie jamais** les champs personnels « Favori », « À voir », « Note perso ».
