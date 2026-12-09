@@ -184,7 +184,7 @@ jours ou semaines). Une **section enfants** liste les ateliers et visites pour e
   `#faf7f2`, en-tête clair (`--entete-fond`, titre « Expos *Paris* » bordeaux `#5b1a26`), accent bordeaux `#7a1f2e`, titres à
   empattements (`--serif`, polices du système, pas de police téléchargée), texte courant dans la police du téléphone ;
   **toujours clair**, même si le téléphone est en mode sombre (choix de l'utilisateur le 2026-12-09 ; plus de variables
-  `prefers-color-scheme: dark`). Icônes redessinées (cadre bordeaux sur fond crème), `theme-color` clair/sombre.
+  `prefers-color-scheme: dark`). Icône « Cadre doré » (choisie le 2026-12-09 parmi 8 propositions : « P » italique crème sur carré bordeaux, cadre or, fond crème ; version adaptative Android réduite de 12 % pour tenir dans le rond), `theme-color` crème.
 - Mises à jour (2026-12-09) : application installée restée en arrière-plan → au retour (`visibilitychange`), si la page a
   plus d'une heure (`RECHARGER_APRES`) et qu'aucune fenêtre (`dialog`) n'est ouverte, elle est rechargée (nouvelle version
   du site et données du jour) ; sinon les favoris sont resynchronisés. Cloudflare redéploie ~2 min après chaque fusion.
