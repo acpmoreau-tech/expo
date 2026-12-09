@@ -333,6 +333,7 @@ class ChaineComplete(unittest.TestCase):
         self.export = self.racine / "site" / "data" / "expos.json"
         self.notion = FausseNotion()
         self.opendata_en_panne = False
+        self.favoris_app = {}
         self.pompidou_en_file = False
         self.emails: list[tuple[str, str, list[str]]] = []
         self.requetes: list[str] = []
@@ -353,6 +354,13 @@ class ChaineComplete(unittest.TestCase):
         if url.startswith(NOTION_API):
             self.assertIn("Bearer jeton-de-test", headers["Authorization"])
             return json.dumps(self.notion.repondre(method, url[len(NOTION_API):], body)).encode()
+        if url == "https://expo.exemple.test/api/favoris/tous":
+            # Serveur des favoris de l'application, derrière Cloudflare Access (jeton de service du robot).
+            self.assertEqual(headers["CF-Access-Client-Id"], "robot.access")
+            self.assertEqual(headers["CF-Access-Client-Secret"], "secret-de-test")
+            if self.favoris_app is None:
+                raise RuntimeError("HTTP 503 sur expo.exemple.test")
+            return json.dumps({"personnes": self.favoris_app}).encode()
         if url.startswith("https://opendata.paris.fr/"):
             if self.opendata_en_panne:
                 raise RuntimeError("HTTP 503 sur opendata")
@@ -841,6 +849,31 @@ class ChaineComplete(unittest.TestCase):
         self.assertIn("Créneaux disponibles sur vos favoris", texte)
         self.assertIn("Kandinsky", texte)
         self.assertNotIn("Complet", texte)
+
+    def test_alertes_avec_les_favoris_de_l_application(self):
+        # Favoris cochés dans l'application (synchronisés par Cloudflare) : les alertes e-mail les utilisent,
+        # seulement ceux des destinataires des alertes.
+        env = {"NOTION_TOKEN": "jeton-de-test", "GMAIL_USER": "moi@exemple.test", "GMAIL_APP_PASSWORD": "x",
+               "ALERT_TO": "A@exemple.test", "APP_URL": "https://expo.exemple.test/",
+               "ACCES_CLIENT_ID": "robot.access", "ACCES_CLIENT_SECRET": "secret-de-test"}
+        self.favoris_app = {
+            "a@exemple.test": {"qfap:1001": {"favori": True, "avoir": False, "t": 1},
+                               "qfap:1002": {"favori": False, "avoir": False, "t": 2}},
+            "c@exemple.test": {"secutix:billetterie.test-pompidou.fr:501": {"favori": True, "avoir": False, "t": 1}},
+        }
+        sortie = self.lancer(env=env)
+        self.assertIn("Favoris de l'application : 1", sortie)
+        sujet, texte, dest = self.emails[0]
+        self.assertEqual(dest, ["A@exemple.test"])
+        self.assertIn("Les Nymphéas revisités (Musée de l'Orangerie) : ferme dans 7 jour(s)", texte)
+        self.assertNotIn("Kandinsky", texte)  # favori d'une autre personne
+
+        # Serveur injoignable : la synchro continue avec les favoris de Notion, et le signale dans le journal.
+        self.favoris_app = None
+        self.emails.clear()
+        sortie = self.lancer(env=env)
+        self.assertIn("Favoris de l'application illisibles", sortie)
+        self.assertNotIn("Nymphéas revisités (Musée de l'Orangerie) : ferme", self.emails[0][1] if self.emails else "")
 
     def test_source_en_panne_ne_vide_pas_l_application(self):
         self.lancer("--dry-run")

@@ -31,6 +31,7 @@ const etat = {
   agendaFavoris: false,
   favoris: new Set(JSON.parse(localStorage.getItem("favoris") || "[]")),
   aVoir: new Set(JSON.parse(localStorage.getItem("aVoir") || "[]")),
+  listePartagee: null, // fiches d'une liste reçue par lien (#liste=…), en attente d'être ajoutées aux favoris
 };
 
 const $ = (sel) => document.querySelector(sel);
@@ -61,6 +62,18 @@ function fmtJour(s, long = false) {
 }
 function fmtDate(s) { const d = dateObj(s); return `${d.getUTCDate()} ${MOIS[d.getUTCMonth()]} ${d.getUTCFullYear()}`; }
 function fmtHeure(s) { return s.length > 10 ? s.slice(11, 16).replace(":", "h") : ""; }
+// Moment d'une visite en langage courant : « aujourd'hui à 15h30 », « demain à 14h00 », « samedi à 10h00 »
+// (dans les 6 jours), sinon la date : « jeu. 17 déc. à 10h30 ». Dans moins d'une heure : « dans 40 min (10h40) ».
+function quandTexte(debut, now) {
+  const n = joursEntre(now.slice(0, 10), debut), h = fmtHeure(debut);
+  const ecart = minutes(debut) - minutes(now);
+  if (n === 0 && ecart < 60) return `dans ${fmtDuree(ecart)} (${h})`;
+  if (n === 0) return `aujourd'hui à ${h}`;
+  if (n === 1) return `demain à ${h}`;
+  if (n < 7) return `${JOURS_LONGS[dateObj(debut).getUTCDay()]} à ${h}`;
+  return `${fmtJour(debut)} à ${h}`;
+}
+const majuscule = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 function fmtDuree(min) {
   if (min < 60) return `${Math.max(1, Math.round(min))} min`;
   if (min < 48 * 60) return `${Math.round(min / 60)} h`;
@@ -137,8 +150,7 @@ function statut(item, now) {
     return { texte: n === 0 ? "Créneau disponible aujourd'hui" : n === 1 ? "Créneau disponible demain" : `Créneau le ${fmtJour(p.debut)}`, classe: n <= 1 ? "ok" : "" };
   }
   const ecart = minutes(p.debut) - minutes(now);
-  if (ecart < 48 * 60) return { texte: `Dans ${fmtDuree(ecart)} (${p.debut.slice(0, 10) === now.slice(0, 10) ? "" : fmtJour(p.debut) + " "}${fmtHeure(p.debut)})`, classe: ecart < 6 * 60 ? "ok" : "" };
-  return { texte: `Prochaine ouverture ${fmtJour(p.debut)} ${fmtHeure(p.debut)}`, classe: "" };
+  return { texte: majuscule(quandTexte(p.debut, now)), classe: ecart < 6 * 60 ? "ok" : "" };
 }
 
 // Jours couverts par la question « Quand ? » (aucun : peu importe).
@@ -258,7 +270,8 @@ function filtrer(now) {
   return rechercher(etat.donnees.items.filter((it) => {
     if (etat.section === "expos" && !(it.type === "Exposition" || (etat.evenements && it.type === "Événement"))) return false;
     if (etat.section === "enfants" && !estEnfants(it)) return false;
-    if (etat.section === "favoris" && !(etat.favoris.has(it.id) || etat.aVoir.has(it.id))) return false;
+    if (etat.section === "favoris" && etat.listePartagee) { if (!etat.listePartagee.includes(it.id)) return false; }
+    else if (etat.section === "favoris" && !(etat.favoris.has(it.id) || etat.aVoir.has(it.id))) return false;
     if (it.fin && it.fin < now.slice(0, 10)) return false;
     if (jours.length && !jours.some((j) => ouvertLe(it, j, now, etat.creneauxLibres))) return false;
     if (etat.gratuit && !(it.prix || "").startsWith("Gratuit")) return false;
@@ -297,6 +310,27 @@ function noteSur5(it) {
 }
 function etoiles(note, sur = 5) { return "★".repeat(note) + "☆".repeat(Math.max(0, sur - note)); }
 
+/* Prix court pour les cartes, d'après le texte de l'open data : plein tarif (« 12,50 € »), fourchette sans gratuité
+   (« 10 à 13 € ») ou tarif le plus élevé (« De 0 à 14 euros » → « 14 € »). Rien si le texte n'est pas clair. */
+function prixCourt(it) {
+  const nombre = "(\\d+(?:[,.]\\d+)?)", euros = "\\s*(?:€|euros?)";
+  const valeur = (x) => Number(x.replace(",", "."));
+  const fmt = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(".", ","));
+  for (const ligne of String(it.prixDetail || "").split("\n").slice(0, 3)) {
+    if (/\+\s*\d/.test(ligne)) continue; // « billet d'entrée + 7 € » : supplément, pas un prix
+    const plein = ligne.match(new RegExp(`(?:plein tarif|tarif plein)\\D*${nombre}${euros}`, "i"));
+    if (plein) return `${fmt(valeur(plein[1]))} €`;
+    const de = ligne.match(new RegExp(`de\\s+${nombre}(?:${euros})?\\s*à\\s*${nombre}${euros}`, "i"));
+    if (de) {
+      const [a, b] = [valeur(de[1]), valeur(de[2])];
+      return a > 0 && a < b ? `${fmt(a)} à ${fmt(b)} €` : `${fmt(b)} €`;
+    }
+    const tous = [...ligne.matchAll(new RegExp(`${nombre}${euros}`, "gi"))].map((m) => valeur(m[1]));
+    if (tous.length) return `${fmt(Math.max(...tous))} €`;
+  }
+  return null;
+}
+
 /* ---------- Affichage ---------- */
 
 function badges(it, now) {
@@ -319,6 +353,7 @@ function carte(it, now) {
   const st = statut(it, now);
   const fav = etat.favoris.has(it.id), av = etat.aVoir.has(it.id);
   const dates = it.fin ? datesTexte(it, now) : "";
+  const prix = (it.prix || "").startsWith("Gratuit") ? null : prixCourt(it);
   return `<article class="carte" data-id="${esc(it.id)}" tabindex="0">
     <div class="vignette">${it.image ? `<img src="${esc(it.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}
       <div class="actions-rapides">
@@ -331,6 +366,7 @@ function carte(it, now) {
       <h2>${esc(it.titre)}</h2>
       <p class="lieu">${esc(it.lieu)}${it.arrondissement ? ` · ${esc(arrLibelle(it.arrondissement))}` : ""}</p>
       ${dates ? `<p class="dates">${dates}</p>` : ""}
+      ${prix ? `<p class="prix-carte">${esc(prix)}</p>` : ""}
       ${st ? `<p class="statut ${st.classe}">${esc(st.texte)}</p>` : ""}
       <div class="badges">${badges(it, now)}</div>
     </div>
@@ -359,8 +395,10 @@ function afficher() {
   const note = $("#note-recherche");
   note.hidden = !rechercheApprochee;
   note.textContent = rechercheApprochee ? `Aucun résultat exact pour « ${etat.q.trim()} » : voici les plus proches.` : "";
-  $("#resume").textContent = nomResultats(liste.length)
-    + (etat.section === "favoris" && !liste.length ? " — touchez le cœur ou le signet d'une fiche pour l'ajouter ici" : "");
+  $("#resume").textContent = etat.section === "favoris" && etat.listePartagee ? `${liste.length} dans la liste reçue`
+    : nomResultats(liste.length) + (etat.section === "favoris" && !liste.length ? " — touchez le cœur ou le signet d'une fiche pour l'ajouter ici" : "");
+  afficherIdees(liste, now, vueListe);
+  afficherBarreFavoris(vueListe);
   $("#vide").hidden = !vueListe || liste.length > 0 || etat.section === "favoris";
   $("#btn-tri").hidden = !vueListe;
   $("#btn-tri").textContent = TRIS[etat.tri] || TRIS.fin;
@@ -373,6 +411,119 @@ function afficher() {
   else afficherAgenda(liste, now);
   majCommandes();
   sauverFiltres();
+}
+
+/* ---------- Accueil « Idées » : quand rien n'est choisi, des rangées à faire défiler pour donner envie ---------- */
+
+function sansFiltre() { return !motsRecherche(etat.q).length && !questionsVisibles().some((q) => valeurQuestion(q)); }
+
+function infoFermeture(it, now) { const j = joursAvantFermeture(it, now); return j === 0 ? "Dernier jour" : `Ferme dans ${j} j`; }
+
+// Rangées de la section en cours : { cle, titre, items, info(it) } ; « Tout voir » applique le filtre `cle`.
+function rangeesIdees(liste, now) {
+  const today = now.slice(0, 10);
+  const weekend = (() => { const q = etat.quand; etat.quand = "weekend"; const j = joursQuand(now); etat.quand = q; return j; })();
+  const fermeBientot = liste.filter((it) => { const j = joursAvantFermeture(it, now); return j !== null && j <= FERME_BIENTOT_JOURS; })
+    .sort((a, b) => (a.fin < b.fin ? -1 : 1));
+  const gratuites = liste.filter((it) => (it.prix || "").startsWith("Gratuit"));
+  const placesLe = (it, jours) => {
+    for (const jour of jours) {
+      const j = joursDe(it, now).find((x) => x.jour === jour && LIBRE.has(x.dispo));
+      if (j) return j.libres.length ? majuscule(quandTexte(j.libres[0].debut, now)) : majuscule(JOURS_LONGS[dateObj(jour).getUTCDay()]);
+    }
+    return "Ce week-end";
+  };
+  if (etat.section === "enfants") {
+    return [
+      { cle: "weekend", titre: "Ce week-end", items: liste.filter((it) => weekend.some((j) => ouvertLe(it, j, now))), info: () => "Ce week-end" },
+      { cle: "gratuit", titre: "Gratuites", items: gratuites, info: (it) => it.prix },
+      { cle: "fermeBientot", titre: "Ferment bientôt", items: fermeBientot, info: (it) => infoFermeture(it, now) },
+    ];
+  }
+  const meilleure = (it) => (it.critiques || []).reduce((m, c) => (!m || c.note / c.sur > m.note / m.sur ? c : m), null);
+  return [
+    { cle: "fermeBientot", titre: "Ferment bientôt", items: fermeBientot, info: (it) => infoFermeture(it, now) },
+    { cle: "places", titre: "Des places ce week-end", items: liste.filter((it) => weekend.some((j) => ouvertLe(it, j, now, true))),
+      info: (it) => placesLe(it, weekend) },
+    { cle: "gratuit", titre: "Gratuites", items: gratuites, info: (it) => it.prix },
+    { cle: "note", titre: "Les mieux notées", items: liste.filter((it) => noteSur5(it) >= 4).sort((a, b) => noteSur5(b) - noteSur5(a)),
+      info: (it) => { const c = meilleure(it); return `${c.source} ${etoiles(c.note, c.sur)}`; } },
+    { cle: "nouveau", titre: "Viennent d'ouvrir", items: liste.filter((it) => it.debut && it.debut <= today && joursEntre(it.debut, today) <= 21)
+      .sort((a, b) => (a.debut > b.debut ? -1 : 1)), info: (it) => (it.debut === today ? "Ouvre aujourd'hui" : `Depuis le ${fmtJour(it.debut)}`) },
+  ];
+}
+
+function afficherIdees(liste, now, vueListe) {
+  const montrer = vueListe && etat.section !== "favoris" && sansFiltre();
+  const rangees = montrer ? rangeesIdees(liste, now).filter((r) => r.items.length) : [];
+  $("#idees").hidden = !rangees.length;
+  $("#titre-liste").hidden = !rangees.length || !liste.length;
+  if (!rangees.length) { $("#idees").innerHTML = ""; return; }
+  $("#titre-liste").textContent = etat.section === "enfants" ? "Toutes les activités" : "Toutes les expositions";
+  $("#idees").innerHTML = rangees.map((r) => `<div class="rangee">
+      <div class="rangee-tete"><h2>${esc(r.titre)}</h2><button class="lien" data-idee="${r.cle}">Tout voir</button></div>
+      <div class="rangee-piste">${r.items.slice(0, 10).map((it) => `<article class="mini" data-id="${esc(it.id)}" tabindex="0">
+        <div class="mini-img">${it.image ? `<img src="${esc(it.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}</div>
+        <h3>${esc(it.titre)}</h3><p class="mini-lieu">${esc(it.lieu)}</p><p class="mini-info">${esc(r.info(it))}</p>
+      </article>`).join("")}</div>
+    </div>`).join("");
+}
+
+function toutVoir(cle) {
+  if (cle === "fermeBientot") etat.fermeBientot = true;
+  else if (cle === "gratuit") etat.gratuit = true;
+  else if (cle === "weekend") etat.quand = "weekend";
+  else if (cle === "places") Object.assign(etat, { quand: "weekend", creneauxLibres: true });
+  else etat.tri = cle; // « note », « nouveau » : un ordre de la liste complète
+  afficher();
+  ($("#titre-liste").hidden ? $(".barre-resume") : $("#titre-liste")).scrollIntoView({ block: "start" });
+}
+
+/* ---------- Mes favoris : liste partagée, état de la synchronisation ---------- */
+
+function afficherBarreFavoris(vueListe) {
+  const favoris = etat.section === "favoris";
+  const liste = etat.listePartagee;
+  $("#bandeau-liste").hidden = !(favoris && liste);
+  if (favoris && liste) {
+    const fiches = etat.donnees.items.filter((it) => liste.includes(it.id));
+    const nom = fiches.every((it) => it.type === "Exposition") ? "exposition" : "fiche";
+    $("#bandeau-liste").innerHTML = `<p>Liste partagée : ${fiches.length} ${nom}${fiches.length > 1 ? "s" : ""}</p>
+      <button class="btn principal" data-liste="ajouter">Tout ajouter à mes favoris</button>
+      <button class="btn" data-liste="fermer">Fermer</button>`;
+  }
+  $("#barre-favoris").hidden = !favoris || !vueListe || !!liste;
+  $("#etat-synchro").textContent = synchro.active ? "Synchronisés sur tous vos appareils" : "Gardés sur cet appareil";
+  $("#btn-partager-liste").hidden = !(etat.favoris.size || etat.aVoir.size);
+}
+
+async function partagerListe() {
+  const ids = [...new Set([...etat.favoris, ...etat.aVoir])];
+  const url = `${location.origin}${location.pathname}#liste=${ids.map(encodeURIComponent).join(",")}`;
+  const titre = "Ma liste d'expositions (Expos Paris)";
+  if (typeof navigator.share === "function") {
+    try { await navigator.share({ title: titre, url }); } catch { /* partage annulé */ }
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(`${titre}\n${url}`);
+    message("Lien de votre liste copié : collez-le dans un message.");
+  } catch {
+    message(`Lien de votre liste : ${url}`);
+  }
+}
+
+function ajouterListePartagee() {
+  for (const id of etat.listePartagee || []) if (!etat.favoris.has(id)) noter(id, "favori", true);
+  fermerListePartagee();
+  message("Ajoutées à vos favoris.");
+}
+function fermerListePartagee() {
+  etat.listePartagee = null;
+  history.replaceState(null, "", location.pathname + location.search);
+  sauverJournal();
+  afficher();
+  envoyerBientot();
 }
 
 /* ---------- Carte (Leaflet + OpenStreetMap) ---------- */
@@ -495,9 +646,7 @@ function prochainLibre(jours, now) {
   for (const j of jours) {
     if (!LIBRE.has(j.dispo)) continue;
     if (!j.libres.length) return fmtJour(j.jour);
-    const debut = j.libres[0].debut;
-    const ecart = minutes(debut) - minutes(now);
-    return `${fmtJour(j.jour)} à ${fmtHeure(debut)}${ecart < 48 * 60 ? ` (dans ${fmtDuree(ecart)})` : ""}`;
+    return quandTexte(j.libres[0].debut, now);
   }
   return null;
 }
@@ -539,7 +688,6 @@ function ouvrirFiche(id) {
         ${itineraire ? `<a class="action" href="${esc(itineraire)}" target="_blank" rel="noopener">${icone("itineraire")}<span>Itinéraire</span></a>` : ""}
       </div>
       <div class="menu-agenda" hidden></div>
-      ${it.lienResa ? `<a class="btn principal large" href="${esc(it.lienResa)}" target="_blank" rel="noopener">Réserver</a>` : ""}
       ${it.page && it.page !== it.lienResa ? `<p class="page-officielle"><a href="${esc(it.page)}" target="_blank" rel="noopener">Page officielle du lieu</a></p>` : ""}
       ${encartBilletterie(it)}
       ${jours.length ? `${it.billetterie ? "" : "<h3>Créneaux</h3>"}${calendrierHtml(jours, now)}
@@ -552,6 +700,8 @@ function ouvrirFiche(id) {
         ${it.reservation ? `<p><strong>Réservation :</strong> ${esc(it.reservation.toLowerCase())}</p>` : ""}
         ${it.public ? `<h3>Public</h3><p>${esc(it.public)}</p>` : ""}
       </div>` : ""}
+      ${it.lienResa ? `<div class="barre-reserver">${prixCourt(it) ? `<span class="prix-barre">${esc(prixCourt(it))}</span>` : ""}
+        <a class="btn principal large" href="${esc(it.lienResa)}" target="_blank" rel="noopener">Réserver</a></div>` : ""}
     </div>`;
   dlg.dataset.id = it.id;
   dlg._jours = jours;
@@ -829,12 +979,79 @@ function encartBilletterie(it) {
 
 /* ---------- Favoris ---------- */
 
-function basculer(type, id) {
-  const ens = type === "favori" ? etat.favoris : etat.aVoir;
-  ens.has(id) ? ens.delete(id) : ens.add(id);
-  localStorage.setItem(type === "favori" ? "favoris" : "aVoir", JSON.stringify([...ens]));
+/* Chaque changement est noté dans un journal { id: { favori, avoir, t } } (t : heure du changement). Quand le site
+   est protégé par Cloudflare Access et que le petit serveur des favoris est activé (adresse api/favoris), le journal
+   est envoyé et fusionné avec celui des autres appareils de la même personne : le changement le plus récent
+   l'emporte, fiche par fiche. Sinon, tout reste dans ce navigateur. */
+const synchro = { active: false, journal: null, minuterie: null };
+
+function chargerJournal() {
+  try { synchro.journal = JSON.parse(localStorage.getItem("journalFavoris") || "null"); } catch { synchro.journal = null; }
+  if (synchro.journal && typeof synchro.journal === "object") return appliquerJournal();
+  synchro.journal = {}; // premier lancement : reprend les favoris déjà gardés dans ce navigateur
+  const t = Date.now();
+  for (const id of new Set([...etat.favoris, ...etat.aVoir])) synchro.journal[id] = { favori: etat.favoris.has(id), avoir: etat.aVoir.has(id), t };
+  sauverJournal();
+}
+function appliquerJournal() {
+  const e = Object.entries(synchro.journal);
+  etat.favoris = new Set(e.filter(([, x]) => x.favori).map(([id]) => id));
+  etat.aVoir = new Set(e.filter(([, x]) => x.avoir).map(([id]) => id));
+}
+function sauverJournal() {
+  appliquerJournal();
+  localStorage.setItem("journalFavoris", JSON.stringify(synchro.journal));
+  localStorage.setItem("favoris", JSON.stringify([...etat.favoris]));
+  localStorage.setItem("aVoir", JSON.stringify([...etat.aVoir]));
+}
+function noter(id, type, valeur) {
+  const avant = synchro.journal[id] || { favori: false, avoir: false, t: 0 };
+  // Heure strictement croissante pour une même fiche, même si l'horloge de l'appareil recule.
+  synchro.journal[id] = { ...avant, [type]: valeur, t: Math.max(Date.now(), avant.t + 1) };
+}
+// Reprend les changements plus récents du serveur ; vrai si cet appareil a des changements que le serveur n'a pas.
+function fusionnerJournal(distant) {
+  let aEnvoyer = false;
+  for (const [id, e] of Object.entries(distant || {})) {
+    if (!synchro.journal[id] || e.t > synchro.journal[id].t) synchro.journal[id] = { favori: !!e.favori, avoir: !!e.avoir, t: e.t };
+  }
+  for (const [id, e] of Object.entries(synchro.journal)) if (!distant?.[id] || e.t > distant[id].t) aEnvoyer = true;
+  return aEnvoyer;
+}
+function rafraichirFavoris(fiche = false) {
+  sauverJournal();
+  if (!etat.donnees) return;
   afficher();
-  if ($("#fiche").open && $("#fiche").dataset.id === id) ouvrirFiche(id);
+  if (fiche && $("#fiche").open) ouvrirFiche($("#fiche").dataset.id);
+}
+async function synchroniser() {
+  try {
+    const rep = await fetch("api/favoris", { cache: "no-store", headers: { accept: "application/json" } });
+    if (!rep.ok || !(rep.headers.get("content-type") || "").includes("json")) throw new Error(rep.status);
+    const aEnvoyer = fusionnerJournal((await rep.json()).entrees);
+    synchro.active = true;
+    rafraichirFavoris();
+    if (aEnvoyer) await envoyer();
+  } catch {
+    synchro.active = false; // pas de serveur (site non protégé, hors connexion) : favoris gardés sur l'appareil
+    if (etat.donnees) afficher();
+  }
+}
+async function envoyer() {
+  if (!synchro.active) return;
+  try {
+    const rep = await fetch("api/favoris", { method: "PUT", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ entrees: synchro.journal }) });
+    if (rep.ok) { fusionnerJournal((await rep.json()).entrees); rafraichirFavoris(); }
+  } catch { /* hors connexion : renvoyé à la prochaine synchronisation */ }
+}
+function envoyerBientot() { clearTimeout(synchro.minuterie); synchro.minuterie = setTimeout(envoyer, 300); }
+
+function basculer(type, id) {
+  const cle = type === "favori" ? "favori" : "avoir";
+  noter(id, cle, !(synchro.journal[id] || {})[cle]);
+  rafraichirFavoris(true);
+  envoyerBientot();
 }
 
 /* ---------- Filtres : interface et mémorisation ---------- */
@@ -1027,14 +1244,22 @@ function brancher() {
       if (id) { e.stopPropagation(); basculer(action.dataset.action, id); }
       return;
     }
-    const el = e.target.closest(".carte[data-id], .agenda li[data-id]");
+    const idee = e.target.closest("[data-idee]");
+    if (idee) { toutVoir(idee.dataset.idee); return; }
+    const liste = e.target.closest("[data-liste]")?.dataset.liste;
+    if (liste === "ajouter") { ajouterListePartagee(); return; }
+    if (liste === "fermer") { fermerListePartagee(); return; }
+    const el = e.target.closest(".carte[data-id], .mini[data-id], .agenda li[data-id]");
     if (el) ouvrirFiche(el.dataset.id);
   });
   document.body.addEventListener("keydown", (e) => {
     if (e.key !== "Enter") return;
-    const el = e.target.closest(".carte[data-id], .agenda li[data-id]");
+    const el = e.target.closest(".carte[data-id], .mini[data-id], .agenda li[data-id]");
     if (el) ouvrirFiche(el.dataset.id);
   });
+  $("#btn-partager-liste").addEventListener("click", partagerListe);
+  // Retour dans l'application (autre appareil utilisé entre-temps) : favoris relus.
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") synchroniser(); });
   $("#fiche").addEventListener("click", (e) => {
     const dlg = $("#fiche");
     if (e.target === dlg) dlg.close();
@@ -1085,6 +1310,13 @@ function brancher() {
 
 async function demarrer() {
   chargerFiltres();
+  chargerJournal();
+  const recue = location.hash.match(/^#liste=(.*)$/);
+  if (recue) {
+    etat.listePartagee = recue[1].split(",").filter(Boolean).map((x) => { try { return decodeURIComponent(x); } catch { return x; } });
+    etat.section = "favoris";
+    etat.affichage = "liste";
+  }
   try {
     const rep = await fetch("data/expos.json", { cache: "no-cache" });
     if (!rep.ok) throw new Error(rep.status);
@@ -1098,6 +1330,7 @@ async function demarrer() {
     afficher();
     const lien = location.hash.match(/^#f=(.+)$/);
     if (lien) ouvrirFiche(decodeURIComponent(lien[1]));
+    synchroniser();
   } catch (err) {
     $("#resume").textContent = "Impossible de charger les données. Vérifiez la connexion puis rechargez la page.";
     console.error(err);

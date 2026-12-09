@@ -31,6 +31,21 @@ class ConfigurationCloudflare(unittest.TestCase):
         self.assertIn("previews", self.config)
         self.assertIsInstance(self.config["previews"], dict)
 
+    def test_serveur_des_favoris(self):
+        # Seules les adresses /api/… passent par le petit serveur (worker/index.mjs) ; le reste est servi tel quel.
+        self.assertEqual(self.config["main"], "worker/index.mjs")
+        self.assertTrue((RACINE / "worker" / "index.mjs").exists())
+        self.assertEqual(self.config["assets"]["binding"], "ASSETS")
+        self.assertEqual(self.config["assets"]["run_worker_first"], ["/api/*"])
+        # Stockage gratuit créé au déploiement (Durable Object SQLite) : aucun identifiant à créer à la main.
+        liaison = self.config["durable_objects"]["bindings"][0]
+        self.assertEqual((liaison["name"], liaison["class_name"]), ("FAVORIS", "Favoris"))
+        self.assertIn("Favoris", self.config["migrations"][0]["new_sqlite_classes"])
+        # Réglages Cloudflare Access (non secrets) : vides tant que la synchronisation n'est pas activée.
+        for cle in ("ACCESS_EQUIPE", "ACCESS_AUD", "ACCESS_SERVICE"):
+            self.assertIn(cle, self.config["vars"])
+        self.assertNotIn("keep_vars", self.config)
+
 
 
 class ConfigurationBilletteries(unittest.TestCase):
