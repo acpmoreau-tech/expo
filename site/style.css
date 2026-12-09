@@ -44,6 +44,7 @@ h1 { font-size: 1.25rem; margin: 0 0 8px; letter-spacing: .01em; }
 .zone-filtres { max-width: 1200px; margin: 0 auto; padding: 12px 12px 0; }
 .recherche { display: flex; }
 .recherche input { flex: 1; min-width: 0; border: 1px solid var(--bord); border-radius: 12px; padding: 11px 13px; background: var(--carte); color: var(--texte); font: inherit; }
+.note-recherche { margin: 8px 2px 0; font-size: .85rem; color: var(--doux); }
 .questions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 0 2px; }
 .q-groupe { display: inline-flex; align-items: stretch; }
 .q { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--bord); background: var(--carte); color: var(--texte);

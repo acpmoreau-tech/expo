@@ -21,6 +21,7 @@
      "debut": "2026-12-10", "fin": "2027-02-01", "themes": ["Art contemporain"], "reservation": "Obligatoire",
      "lienResa": "https://exemple.test/pompidou", "page": "https://exemple.test/pompidou",
      "image": "icons/icon-192.png",
+     "description": "Rétrospective avec des œuvres venues des musées du Nord de l'Europe.",
      "arrondissement": "75004", "lat": 48.8607, "lon": 2.3522, "tempsReel": true,
      "ouvertures": [["2026-12-10T11:00", "2026-12-10T18:00"]]},
     {"id": "t:immersif", "titre": "Voyage immersif", "type": "Exposition", "lieu": "Grand Palais Immersif",

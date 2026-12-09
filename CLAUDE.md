@@ -156,6 +156,13 @@ jours ou semaines). Une **section enfants** liste les ateliers et visites pour e
   **Liste · Carte · Agenda** (`etat.affichage`) dans la section en cours (l'agenda d'Expositions ne montre plus les
   activités enfants). Anciens réglages `onglet` repris (`chargerFiltres`). Filtres mémorisés dans `localStorage`.
   Maquette validée par l'utilisateur ; « on continuera peut-être à modifier après ».
+- Recherche (2026-12-09, demandée par l'utilisateur) : `rechercher()` dans `app.js`. Mots dans n'importe quel ordre,
+  chacun présent en entier ou en début de mot dans titre, lieu, thèmes, type, arrondissement (« 4e », « 75004 ») ou
+  description ; mots vides (« de », « l' »…) ignorés ; formes simplifiées des deux côtés (`simplifier` : ph/f, th/t,
+  qu/k/c, y/i, w/v, lettres doublées, s/x final) ; sans résultat exact, une faute par mot (deux dès 8 lettres,
+  distance de Damerau-Levenshtein, aussi sur le début d'un mot) tolérée dans titre/lieu/thème, avec le message
+  `#note-recherche` « Aucun résultat exact pour « … » : voici les plus proches. ». Pendant une recherche, ce qui est
+  trouvé dans le titre, le lieu ou le thème passe avant ce qui n'est que dans la description (puis l'ordre choisi).
 - Vague 1 (2026-12-07) : bandeau « N sources n'ont pas pu être lues ce matin » (champ `erreurs` de l'export) avec
   « Détails » → fenêtre « À propos » (bouton ⓘ de l'en-tête : heure de mise à jour, état des sources, licences
   ODbL/OSM, crédits photo) ; descriptions longues repliées (« Lire la suite ») ; crédit photo dans la fiche ;
