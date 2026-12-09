@@ -648,14 +648,15 @@ test.describe("Confort sur téléphone", () => {
     await expect(page.locator('meta[name="theme-color"]').first()).toHaveAttribute("content", "#faf7f2");
   });
 
-  test("mode sombre automatique", async ({ page }) => {
+  test("toujours le fond crème, même si le téléphone est en mode sombre", async ({ page }) => {
     await page.emulateMedia({ colorScheme: "dark" });
     await ouvrir(page);
     const fond = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-    const [r, g, b] = fond.match(/\d+/g).map(Number);
-    expect(r + g + b).toBeLessThan(150);
-    const carteFond = await cartes(page).first().evaluate((e) => getComputedStyle(e).backgroundColor);
-    expect(carteFond).not.toBe("rgb(255, 255, 255)");
+    expect(fond).toBe("rgb(250, 247, 242)");
+    expect(await page.locator(".entete").evaluate((e) => getComputedStyle(e).backgroundColor)).toBe("rgb(250, 247, 242)");
+    expect(await cartes(page).first().evaluate((e) => getComputedStyle(e).backgroundColor)).toBe("rgb(255, 255, 255)");
+    await expect(page.locator('meta[name="theme-color"]')).toHaveCount(1);
+    await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#faf7f2");
   });
 });
 
