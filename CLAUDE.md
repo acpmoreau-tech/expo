@@ -196,6 +196,13 @@ jours ou semaines). Une **section enfants** liste les ateliers et visites pour e
   choisi (`ouvrirSeance`) — ou l'état de la journée (« Places disponibles · ouvert de … à … », « Plus que N places » sous
   50) ; du plus tôt au plus tard ; complets rangés en bas, repliés (« Complet ce jour-là (N) »). Plus de « Afficher les
   jours complets » ni « Aller au ». Résumé : « Jeudi 10 déc. : N expositions avec des places ».
+- Nocturnes (2026-12-10, demandées par l'utilisateur ; seuil choisi : **ferme après 19h**, `SEUIL_NOCTURNE`) : d'après les
+  `ouvertures` de l'open data (expositions seulement, pas les rencontres ni ateliers). Bouton « Nocturnes » (lune) dans
+  l'en-tête → fenêtre `#nocturnes` « Nocturnes de la semaine » : 7 jours à partir de ce soir, un musée par ligne (heure de
+  fermeture la plus tardive, expositions repliées dessous → fiche), lien vers la liste de la Ville de Paris ; badge
+  « Nocturne ce soir / demain / ven. jusqu'à 21h30 » sur les cartes (7 jours), « Nocturne jusqu'à … » dans l'agenda du
+  jour, ligne « Nocturne mardi 15 déc. jusqu'à 21h00 » dans la fiche. Limite : un lieu qui ne publie pas ses horaires dans
+  l'open data n'apparaît pas ; le Grand Palais (19h30 tous les jours) apparaît chaque soir avec ce seuil.
 - Lisibilité (2026-12-09, demandée par l'utilisateur) : horaires en langage courant (`quandTexte` : « Demain à 14h00 »,
   « Samedi à 10h00 », date au-delà de 6 jours) ; prix court sur les cartes (`prixCourt`, d'après `prixDetail` : plein tarif,
   « 10 à 13 € », sinon tarif le plus élevé) ; dans la fiche, barre `.barre-reserver` collée en bas (prix + « Réserver »).

@@ -20,6 +20,7 @@
     <div class="entete-ligne">
       <h1>Expos <em>Paris</em></h1>
       <span class="entete-infos"><span id="maj" class="maj"></span>
+        <button id="btn-nocturnes" class="btn-nocturnes" title="Les musées ouverts après 19h, jour par jour"><svg class="icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>Nocturnes</button>
         <button id="btn-aide" class="btn-apropos" aria-label="Aide" title="Aide : installer l'application, lire les créneaux">?</button>
         <button id="btn-apropos" class="btn-apropos" aria-label="À propos" title="À propos : sources des données">ⓘ</button></span>
     </div>
@@ -68,6 +69,7 @@
   <dialog id="fiche" class="fiche"></dialog>
   <dialog id="apropos" class="fiche apropos"></dialog>
   <dialog id="aide" class="fiche apropos"></dialog>
+  <dialog id="nocturnes" class="fiche apropos"></dialog>
   <p id="message" class="message" role="status" hidden></p>
 
   <script src="vendor/leaflet/leaflet.js"></script>

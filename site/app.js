@@ -332,6 +332,71 @@ function prixCourt(it) {
 
 /* ---------- Affichage ---------- */
 
+/* ---------- Nocturnes : expositions ouvertes après 19h (horaires de l'open data de la Ville) ---------- */
+
+const SEUIL_NOCTURNE = "19:00"; // choisi par l'utilisateur le 2026-12-10 : « ferme après 19h »
+// Heure de fin (« AAAA-MM-JJTHH:MM ») si l'exposition est ouverte après 19h ce jour-là, sinon null.
+function nocturneLe(it, jour) {
+  if (it.type !== "Exposition") return null;
+  for (const [d, f] of it.ouvertures || []) {
+    if (!f || d.slice(0, 10) !== jour) continue;
+    if (f.slice(0, 10) > jour || f.slice(11, 16) > SEUIL_NOCTURNE) return f;
+  }
+  return null;
+}
+// Prochaine nocturne dans les 7 jours, pas encore finie : { jour, fin }.
+function prochaineNocturne(it, now) {
+  const today = now.slice(0, 10);
+  for (let i = 0; i < 7; i++) {
+    const jour = ajouterJours(today, i), fin = nocturneLe(it, jour);
+    if (fin && fin > now) return { jour, fin };
+  }
+  return null;
+}
+function texteNocturne(n, now) {
+  const i = joursEntre(now.slice(0, 10), n.jour);
+  const quand = i === 0 ? "ce soir" : i === 1 ? "demain" : JOURS[dateObj(n.jour).getUTCDay()];
+  return `Nocturne ${quand} jusqu'à ${fmtHeure(n.fin)}`;
+}
+function arrCourt(it) { return it.arrondissement ? ` · ${arrLibelle(it.arrondissement)}` : ""; }
+
+// Page « Nocturnes de la semaine » : 7 jours à partir d'aujourd'hui, les lieux ouverts tard et leurs expositions.
+function ouvrirNocturnes() {
+  const now = maintenantParis(), today = now.slice(0, 10);
+  const items = etat.donnees ? etat.donnees.items : [];
+  const jours = Array.from({ length: 7 }, (_, i) => {
+    const jour = ajouterJours(today, i);
+    const lieux = new Map();
+    for (const it of items) {
+      const fin = nocturneLe(it, jour);
+      if (!fin) continue;
+      if (!lieux.has(it.lieu)) lieux.set(it.lieu, { lieu: it.lieu, arr: arrCourt(it), fin, expos: [] });
+      const l = lieux.get(it.lieu);
+      if (fin > l.fin) l.fin = fin;
+      l.expos.push(it);
+    }
+    const liste = [...lieux.values()].sort((a, b) => (a.fin > b.fin ? -1 : a.fin < b.fin ? 1 : a.lieu.localeCompare(b.lieu, "fr")));
+    const titre = i === 0 ? `Ce soir · ${fmtJour(jour, true)}` : i === 1 ? `Demain · ${fmtJour(jour, true)}` : majuscule(fmtJour(jour, true));
+    // Un musée par ligne ; ses expositions repliées dessous (un toucher les déplie).
+    return `<section class="jour-nocturne"><h3>${esc(titre)}</h3>${liste.length ? liste.map((l) => `<details class="nocturne-lieu">
+        <summary class="lieu-nocturne"><strong>${esc(l.lieu)}${esc(l.arr)}</strong> <span>jusqu'à ${fmtHeure(l.fin)}</span></summary>
+        <div class="expos-nocturne">${l.expos.map((it) => `<button data-ouvrir="${esc(it.id)}">${esc(it.titre)}</button>`).join("")}</div></details>`).join("")
+      : `<p class="note">Pas de nocturne connue.</p>`}</section>`;
+  }).join("");
+  const dlg = $("#nocturnes");
+  dlg.innerHTML = `<form method="dialog"><button class="fermer" aria-label="Fermer">✕</button></form>
+    <div class="fiche-corps">
+      <h2>Nocturnes de la semaine</h2>
+      <p class="note">Les musées ouverts après 19h, jour par jour. Touchez un musée pour voir ses expositions.</p>
+      ${jours}
+      <p class="note">D'après les horaires publiés par la Ville de Paris (open data « Que faire à Paris ? ») : un lieu qui ne les publie pas
+        n'apparaît pas. À vérifier sur le site du musée. Voir aussi la
+        <a href="https://www.paris.fr/pages/vingt-deux-musees-parisiens-ou-passer-la-nuit-25256" target="_blank" rel="noopener">liste des nocturnes de la Ville de Paris</a>.</p>
+    </div>`;
+  if (!dlg.open) dlg.showModal();
+  dlg.scrollTop = 0;
+}
+
 function badges(it, now) {
   const b = [];
   const j = joursAvantFermeture(it, now);
@@ -350,6 +415,7 @@ function badges(it, now) {
 
 function carte(it, now) {
   const st = statut(it, now);
+  const noct = prochaineNocturne(it, now);
   const fav = etat.favoris.has(it.id), av = etat.aVoir.has(it.id);
   const dates = it.fin ? datesTexte(it, now) : "";
   const prix = (it.prix || "").startsWith("Gratuit") ? null : prixCourt(it);
@@ -367,7 +433,7 @@ function carte(it, now) {
       ${dates ? `<p class="dates">${dates}</p>` : ""}
       ${prix ? `<p class="prix-carte">${esc(prix)}</p>` : ""}
       ${st ? `<p class="statut ${st.classe}">${esc(st.texte)}</p>` : ""}
-      <div class="badges">${badges(it, now)}</div>
+      <div class="badges">${noct ? `<span class="badge badge-nocturne">${esc(texteNocturne(noct, now))}</span>` : ""}${badges(it, now)}</div>
     </div>
   </article>`;
 }
@@ -582,8 +648,9 @@ function seanceDuJour(it, jour, now) {
 }
 
 function htmlSeance({ it, j, dernier, ouvre }, jour, today) {
-  const arr = /^75\d{3}$/.test(it.arrondissement || "") ? ` · ${Number(it.arrondissement.slice(3))}e` : "";
+  const arr = arrCourt(it);
   const ouv = (it.ouvertures || []).find(([d]) => d.startsWith(jour));
+  const nocturne = nocturneLe(it, jour);
   const horaires = ouv ? `${fmtHeure(ouv[0])} à ${fmtHeure(ouv[1] || ouv[0])}` : "";
   const badge = dernier && ouvre ? "Ce jour seulement" : dernier ? "Dernier jour"
     : ouvre ? (jour === today ? "Ouvre aujourd'hui" : "Premier jour") : "";
@@ -606,7 +673,7 @@ function htmlSeance({ it, j, dernier, ouvre }, jour, today) {
   return `<article class="seance" data-id="${esc(it.id)}" data-jour="${jour}" tabindex="0">
     <div class="vign">${it.image ? `<img src="${esc(it.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}</div>
     <div class="texte"><h3>${badge ? `<span class="badge-jour${dernier ? "" : " vert"}">${badge}</span> ` : ""}${esc(it.titre)}</h3>
-    <p class="ou">${esc(it.lieu)}${arr}</p></div>${bas}</article>`;
+    <p class="ou">${esc(it.lieu)}${arr}</p>${nocturne ? `<p class="badge-nocturne">Nocturne jusqu'à ${fmtHeure(nocturne)}</p>` : ""}</div>${bas}</article>`;
 }
 
 function afficherAgenda(liste, now) {
@@ -693,6 +760,7 @@ function ouvrirFiche(id) {
   const now = maintenantParis();
   const jours = joursDe(it, now).slice(0, 30);
   const libre = prochainLibre(jours, now);
+  const noctFiche = prochaineNocturne(it, now);
   // Le prochain créneau libre remplace l'état « Dans … » quand celui-ci vient déjà de la billetterie.
   const st = libre && prochaine(it, now)?.creneau ? null : statut(it, now);
   const complets = new Set(jours.filter((j) => j.dispo === "Complet").map((j) => j.jour));
@@ -713,6 +781,7 @@ function ouvrirFiche(id) {
         ${datesTexte(it, now) ? `<p class="dates">${datesTexte(it, now)}</p>` : ""}
         ${st ? `<p class="statut ${st.classe}">${esc(st.texte)}</p>` : ""}
         ${libre ? `<p class="statut ok">Prochain créneau libre : ${esc(libre)}</p>` : ""}
+        ${noctFiche ? `<p class="nocturne-fiche">Nocturne ${esc(fmtJour(noctFiche.jour, true))} jusqu'à ${fmtHeure(noctFiche.fin)}</p>` : ""}
         ${prix ? `<p class="prix">${esc(prix.length > 120 ? prix.slice(0, 117) + "…" : prix)}</p>` : ""}
       </div>
       <div class="badges">${badges(it, now)}</div>
@@ -1349,6 +1418,12 @@ function brancher() {
     if (cle) { etat[cle] = e.target.checked; afficher(); }
   });
   $("#aide").addEventListener("click", (e) => { if (e.target === $("#aide")) $("#aide").close(); });
+  $("#btn-nocturnes").addEventListener("click", ouvrirNocturnes);
+  $("#nocturnes").addEventListener("click", (e) => {
+    if (e.target === $("#nocturnes")) { $("#nocturnes").close(); return; }
+    const b = e.target.closest("[data-ouvrir]");
+    if (b) { $("#nocturnes").close(); ouvrirFiche(b.dataset.ouvrir); }
+  });
   $("#btn-aide").addEventListener("click", ouvrirAide);
   $("#apropos").addEventListener("click", (e) => { if (e.target === $("#apropos")) $("#apropos").close(); });
   $("#btn-apropos").addEventListener("click", ouvrirApropos);
