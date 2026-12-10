@@ -121,19 +121,45 @@ main { max-width: 1200px; margin: 0 auto; padding: 10px 12px 20px; }
 .popup { margin: 6px 0 0; padding-left: 18px; max-height: 220px; overflow: auto; }
 .popup li { margin: 3px 0; }
 
-.barre-agenda { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; font-size: .88rem; margin: 0 2px 4px; }
+.barre-agenda { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; font-size: .88rem; margin: 0 2px 10px; }
 .barre-agenda label { display: flex; align-items: center; gap: 6px; }
-.barre-agenda input[type=date] { border: 1px solid var(--bord); border-radius: 8px; padding: 4px 6px; background: var(--carte); }
-.agenda summary { margin: 18px 2px 6px; font-size: 1rem; font-weight: 700; cursor: pointer; scroll-margin-top: 220px; }
-.agenda summary::first-letter { text-transform: uppercase; }
-.agenda ul { list-style: none; margin: 0; padding: 0; background: var(--carte); border-radius: var(--rayon); box-shadow: var(--ombre); overflow: hidden; }
-.agenda li { display: flex; gap: 12px; align-items: center; padding: 10px 14px; border-top: 1px solid var(--bord); cursor: pointer; }
-.agenda li:first-child { border-top: 0; }
-.agenda .quand { flex: none; width: 92px; font-weight: 600; font-size: .85rem; }
-.agenda .quand.alerte { color: var(--rouge); }
-.agenda .quand.vert { color: var(--vert); }
-.agenda .quoi { flex: 1; min-width: 0; }
-.agenda small { color: var(--doux); }
+/* Agenda « programme du jour » : bande des jours, puis une carte par fiche avec ses horaires libres. */
+.bande-jours { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 10px; scrollbar-width: none; }
+.bande-jours::-webkit-scrollbar { display: none; }
+.bande-jours button { flex: none; width: 52px; border: 1px solid var(--bord); background: var(--carte); border-radius: 12px; cursor: pointer;
+  padding: 5px 0 6px; text-align: center; line-height: 1.15; font-size: .75rem; color: var(--doux); }
+.bande-jours button b { display: block; font-size: 1.15rem; color: var(--texte); font-family: var(--serif); }
+.bande-jours button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #f3e6e8; }
+.bande-jours button[aria-pressed="true"] b { color: #fff; }
+.bande-jours .pt { display: block; width: 6px; height: 6px; border-radius: 50%; background: var(--vert); margin: 3px auto 0; }
+.bande-jours .pt.aucun { visibility: hidden; }
+.bande-jours button[aria-pressed="true"] .pt { background: #fff; }
+.prog { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
+.seance { background: var(--carte); border-radius: var(--rayon); box-shadow: var(--ombre); padding: 12px; display: grid; min-width: 0;
+  grid-template-columns: 64px minmax(0, 1fr); column-gap: 12px; align-content: start; align-items: start; cursor: pointer; }
+.seance .texte { min-width: 0; }
+.seance .vign { width: 64px; height: 64px; border-radius: 10px; background: var(--vignette); overflow: hidden; }
+.seance .vign img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.seance h3 { margin: 0; font-family: var(--serif); font-size: 1.03rem; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical; overflow: hidden; }
+.seance .ou { margin: 2px 0 0; font-size: .82rem; color: var(--doux); }
+.seance .heures { grid-column: 1 / -1; display: flex; gap: 6px; margin: 8px -12px 0 0; padding-right: 12px; overflow-x: auto; scrollbar-width: none; }
+.seance .heures::-webkit-scrollbar { display: none; }
+.puce-h { flex: none; font: inherit; font-size: .86rem; font-weight: 600; padding: 6px 10px; border: 0; border-radius: 8px; cursor: pointer;
+  background: var(--ok-fond); color: var(--vert); }
+.puce-h.peu { background: var(--moyen-fond); color: var(--moyen); }
+.puce-h.inc { background: var(--gris); color: var(--gris-texte); font-weight: 500; }
+.journee { grid-column: 1 / -1; margin: 8px 0 0; font-size: .88rem; font-weight: 600; color: var(--vert); display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.journee::before { content: ""; flex: none; width: 9px; height: 9px; border-radius: 50%; background: currentColor; align-self: center; }
+.journee.moyen { color: var(--moyen); }
+.journee.ko { color: var(--rouge); }
+.journee.inc { color: var(--gris-texte); font-weight: 500; }
+.journee span { font-weight: 400; color: var(--doux); }
+.badge-jour { display: inline-block; font-family: system-ui, sans-serif; font-size: .72rem; font-weight: 700; padding: 1px 7px; border-radius: 99px;
+  vertical-align: 2px; background: var(--ko-fond); color: var(--rouge); }
+.badge-jour.vert { background: var(--ok-fond); color: var(--vert); }
+.agenda .complets > summary { margin: 18px 2px 10px; font-weight: 600; color: var(--accent); cursor: pointer; }
+.agenda .complets .seance { opacity: .75; }
 .dispo { flex: none; font-size: .78rem; padding: 2px 8px; border-radius: 99px; background: var(--gris); }
 .dispo.ok { background: var(--ok-fond); color: var(--vert); }
 .dispo.moyen { background: var(--moyen-fond); color: var(--moyen); }

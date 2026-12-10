@@ -173,8 +173,7 @@ jours ou semaines). Une **section enfants** liste les ateliers et visites pour e
   `.infos-pratiques`) ; créneaux en **calendrier du mois** (`.jour-cal` colorés, jour touché → `.detail-jour` avec
   la grille des horaires, horaire touché = créneau choisi) ; « Agenda » : fichier `.ics` (TZID Europe/Paris, 90 min
   si fin inconnue) et lien Google Agenda ; « Partager » : `navigator.share`, sinon lien copié ; lien direct
-  `#f=<id>` ouvre la fiche ; agenda : jours complets masqués par défaut, journées repliables (`details`),
-  « Mes favoris seulement », « Aller au » ; aide `#aide` (bouton « ? » : installer l'application, lire les
+  `#f=<id>` ouvre la fiche ; agenda (remplacé le 2026-12-10 par le programme du jour) ; aide `#aide` (bouton « ? » : installer l'application, lire les
   créneaux) ; icônes SVG dessinées (plus d'emoji dans la barre d'onglets) ; mode sombre automatique
   (retiré le 2026-12-09 : style « Musée » toujours clair).
 - Créneaux (fiche et agenda, 2026-12-06) : une ligne par jour ; ≤ 3 horaires libres affichés sur la ligne, sinon
@@ -188,6 +187,15 @@ jours ou semaines). Une **section enfants** liste les ateliers et visites pour e
 - Mises à jour (2026-12-09) : application installée restée en arrière-plan → au retour (`visibilitychange`), si la page a
   plus d'une heure (`RECHARGER_APRES`) et qu'aucune fenêtre (`dialog`) n'est ouverte, elle est rechargée (nouvelle version
   du site et données du jour) ; sinon les favoris sont resynchronisés. Cloudflare redéploie ~2 min après chaque fusion.
+- Agenda « programme du jour » (2026-12-10, choisi par l'utilisateur parmi 3 maquettes : programme du jour, planning de la
+  semaine, frise de la journée ; l'ancienne 1re colonne « Billets » / « 34 horaires » était jugée peu claire) : bande des
+  21 prochains jours (`.bande-jours`, point vert = des places ce jour-là ; jour choisi `etat.agendaJour`, non mémorisé, sinon
+  le jour de « Quand ? », sinon aujourd'hui) ; pour ce jour, une carte par fiche (`.seance` : photo, titre, lieu ·
+  arrondissement, badge Dernier jour / Ouvre aujourd'hui / Ce jour seulement) avec **tous ses horaires libres en boutons**
+  à faire défiler (`.puce-h`, orange = peu de places, gris = à vérifier) — toucher un horaire ouvre la fiche avec cet horaire
+  choisi (`ouvrirSeance`) — ou l'état de la journée (« Places disponibles · ouvert de … à … », « Plus que N places » sous
+  50) ; du plus tôt au plus tard ; complets rangés en bas, repliés (« Complet ce jour-là (N) »). Plus de « Afficher les
+  jours complets » ni « Aller au ». Résumé : « Jeudi 10 déc. : N expositions avec des places ».
 - Lisibilité (2026-12-09, demandée par l'utilisateur) : horaires en langage courant (`quandTexte` : « Demain à 14h00 »,
   « Samedi à 10h00 », date au-delà de 6 jours) ; prix court sur les cartes (`prixCourt`, d'après `prixDetail` : plein tarif,
   « 10 à 13 € », sinon tarif le plus élevé) ; dans la fiche, barre `.barre-reserver` collée en bas (prix + « Réserver »).

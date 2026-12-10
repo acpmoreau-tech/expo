@@ -408,72 +408,90 @@ test.describe("Onglet Enfants", () => {
   });
 });
 
-test.describe("Onglet Agenda", () => {
-  const jour = (page, titre) => page.locator(`#vue-agenda details:has(> summary:text-is("${titre}")) ul`);
+test.describe("Onglet Agenda : le programme du jour", () => {
+  const jours = (page) => page.locator("#vue-agenda .bande-jours button");
+  const seance = (page, titre) => page.locator("#vue-agenda .prog .seance", { hasText: titre });
+  const heures = (carte) => carte.locator(".heures .puce-h");
 
-  test("regroupe par jour créneaux, ouvertures et derniers jours", async ({ page }) => {
+  test("on choisit le jour ; chaque fiche montre ses horaires libres, comme au cinéma", async ({ page }) => {
     await ouvrir(page);
     await choisir(page, "plus", "Inclure les rencontres et visites guidées");
     await affichage(page, "agenda").click();
-    const agenda = page.locator("#vue-agenda");
-    await expect(agenda.locator("summary").first()).toHaveText("Aujourd'hui");
-    // Jours complets masqués par défaut (reste l'ouverture de l'exposition).
-    await expect(jour(page, "Aujourd'hui")).not.toContainText("Complet");
-    await expect(jour(page, "Aujourd'hui")).toContainText("Ouverture");
-    // Une ligne par fiche et par jour, avec les horaires libres.
-    const kandinskyDemain = jour(page, "Demain").locator("li", { hasText: "Kandinsky en temps réel" });
-    await expect(kandinskyDemain).toHaveCount(1);
-    await expect(kandinskyDemain.locator(".quand")).toHaveText("14h00 · 15h00");
-    await expect(kandinskyDemain.locator(".dispo")).toHaveText("Disponible · 13 places");
-    await expect(jour(page, "lundi 14 déc.").locator("li", { hasText: "Kandinsky" }).locator(".quand")).toHaveText("10 horaires");
-    await expect(jour(page, "samedi 12 déc.")).toContainText("Disponible");
-    await expect(jour(page, "samedi 12 déc.")).toContainText("Conférence sur Monet");
-    await expect(jour(page, "mardi 15 déc.").locator("li", { hasText: "Monet, les Nymphéas" })).toContainText("Dernier jour");
+    // Bande des 21 prochains jours, aujourd'hui choisi ; plus de colonne « Billets » ni « N horaires ».
+    await expect(jours(page)).toHaveCount(21);
+    await expect(jours(page).first()).toHaveAttribute("aria-pressed", "true");
+    await expect(jours(page).first()).toContainText("Auj.");
+    await expect(jours(page).nth(1)).toContainText("Dem.");
+    await expect(page.locator("#vue-agenda .quand")).toHaveCount(0);
+    await expect(resume(page)).toHaveText("Jeudi 10 déc. : aucune fiche avec des places");
+    // Complet aujourd'hui : rangé en bas, replié, avec son badge d'ouverture.
+    const complets = page.locator("#vue-agenda details.complets");
+    await expect(complets.locator("summary")).toHaveText("Complet ce jour-là (1)");
+    await expect(complets).not.toHaveAttribute("open", "");
+    await expect(complets.locator(".seance", { hasText: "Kandinsky en temps réel" })).toContainText("Ouvre aujourd'hui");
 
-    // Section Enfants : l'agenda des activités pour enfants.
-    await section(page, "enfants").click();
-    await expect(affichage(page, "agenda")).toHaveAttribute("aria-pressed", "true");
-    await expect(jour(page, "dimanche 13 déc.")).toContainText("14h00");
-    await expect(jour(page, "dimanche 13 déc.")).toContainText("Voir billetterie");
-    await agenda.locator("li", { hasText: "Atelier modelage" }).click();
-    await expect(page.locator("#fiche").getByRole("heading", { name: "Atelier modelage" })).toBeVisible();
+    // Demain : les horaires libres en boutons (le complet de 16h00 n'apparaît pas), « peu de places » en orange.
+    await jours(page).nth(1).click();
+    await expect(jours(page).nth(1)).toHaveAttribute("aria-pressed", "true");
+    await expect(resume(page)).toHaveText("Vendredi 11 déc. : 1 fiche avec des places");
+    const kandinsky = seance(page, "Kandinsky en temps réel");
+    await expect(heures(kandinsky)).toHaveText(["14h00", "15h00"]);
+    await expect(heures(kandinsky).nth(1)).toHaveClass(/peu/);
+    await expect(kandinsky.locator(".ou")).toHaveText("Centre Pompidou · 4e");
+
+    // Samedi : billet à la journée (pas d'horaires) et rencontre d'un seul jour.
+    await jours(page).nth(2).click();
+    await expect(seance(page, "Kandinsky en temps réel").locator(".journee")).toContainText("Places disponibles");
+    await expect(seance(page, "Conférence sur Monet")).toContainText("Ce jour seulement");
+    // Lundi : tous les horaires libres, à faire défiler ; mardi : dernier jour de Monet.
+    await jours(page).nth(4).click();
+    await expect(heures(seance(page, "Kandinsky"))).toHaveCount(10);
+    await jours(page).nth(5).click();
+    await expect(seance(page, "Monet, les Nymphéas")).toContainText("Dernier jour");
   });
 
-  test("jours complets sur demande, journées repliables", async ({ page }) => {
+  test("toucher un horaire ouvre la fiche avec cet horaire choisi", async ({ page }) => {
     await ouvrir(page);
     await affichage(page, "agenda").click();
-    await page.getByLabel("Afficher les jours complets").check();
-    await expect(jour(page, "Aujourd'hui")).toContainText("Complet");
-    await expect(jour(page, "Aujourd'hui")).toContainText("4 séances");
-    await page.locator('#vue-agenda summary:text-is("Demain")').click();
-    await expect(jour(page, "Demain")).toBeHidden();
+    await jours(page).nth(1).click();
+    await heures(seance(page, "Kandinsky en temps réel")).filter({ hasText: "15h00" }).click();
+    const fiche = page.locator("#fiche");
+    await expect(fiche.getByRole("heading", { name: "Kandinsky en temps réel" })).toBeVisible();
+    await expect(fiche.locator(".detail-jour .heure.choisie")).toHaveText("15h00");
+    await expect(fiche.locator(".detail-titre")).toHaveText("vendredi 11 déc.");
   });
 
-  test("« Seulement s'il reste des places » masque aussi les jours complets", async ({ page }) => {
-    await ouvrir(page);
-    await affichage(page, "agenda").click();
-    await page.getByLabel("Afficher les jours complets").check();
-    await choisir(page, "quand", "Seulement s'il reste des places");
-    const agenda = page.locator("#vue-agenda");
-    await expect(jour(page, "Aujourd'hui")).not.toContainText("séances");
-    await expect(agenda.locator(".dispo", { hasText: "Complet" })).toHaveCount(0);
-    await expect(jour(page, "Demain")).toContainText("Kandinsky en temps réel");
-  });
-
-  test("filtre « Mes favoris » et saut à une date", async ({ page }) => {
+  test("activités enfants, favoris et « Seulement s'il reste des places »", async ({ page }) => {
     await ouvrir(page);
     await section(page, "enfants").click();
     await carteNommee(page, "Atelier modelage").getByRole("button", { name: "Favori" }).click();
     await affichage(page, "agenda").click();
+    // Dimanche : horaire annoncé par l'agenda officiel, places à vérifier.
+    await jours(page).nth(3).click();
+    const atelier = seance(page, "Atelier modelage");
+    await expect(heures(atelier)).toHaveText(["14h00"]);
+    await expect(heures(atelier).first()).toHaveClass(/inc/);
+    await expect(atelier).toContainText("Places à vérifier sur la billetterie");
     await page.getByLabel("Mes favoris seulement").check();
-    const agenda = page.locator("#vue-agenda");
-    await expect(agenda.locator("li")).toHaveText([/Atelier modelage/]);
+    await expect(page.locator("#vue-agenda .seance")).toHaveText([/Atelier modelage/]);
     await page.getByLabel("Mes favoris seulement").uncheck();
-    // L'affichage Agenda est gardé quand on change de section.
+    await atelier.locator("h3").click();
+    await expect(page.locator("#fiche").getByRole("heading", { name: "Atelier modelage" })).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    // L'affichage Agenda est gardé quand on change de section ; sans places, ni complets ni « à vérifier ».
     await section(page, "expos").click();
     await expect(affichage(page, "agenda")).toHaveAttribute("aria-pressed", "true");
-    await page.getByLabel("Aller au").fill("2026-12-15");
-    await expect(page.locator('#vue-agenda summary:text-is("mardi 15 déc.")')).toBeInViewport();
+    await choisir(page, "quand", "Seulement s'il reste des places");
+    await expect(page.locator("#vue-agenda details.complets")).toHaveCount(0);
+  });
+
+  test("le jour choisi dans « Quand ? » est celui de l'agenda", async ({ page }) => {
+    await ouvrir(page);
+    await choisir(page, "quand", "Demain");
+    await affichage(page, "agenda").click();
+    await expect(jours(page).nth(1)).toHaveAttribute("aria-pressed", "true");
+    await expect(seance(page, "Kandinsky en temps réel")).toBeVisible();
   });
 });
 

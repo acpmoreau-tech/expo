@@ -27,7 +27,7 @@ const etat = {
   tri: "fin",
   // Vue compacte par défaut sur téléphone, grandes cartes sur ordinateur (choix mémorisé par appareil).
   vue: localStorage.getItem("vue") || (matchMedia("(max-width: 600px)").matches ? "compacte" : "cartes"),
-  agendaComplets: false,
+  agendaJour: "", // jour choisi dans la bande de l'agenda (pas mémorisé : aujourd'hui à la prochaine visite)
   agendaFavoris: false,
   favoris: new Set(JSON.parse(localStorage.getItem("favoris") || "[]")),
   aVoir: new Set(JSON.parse(localStorage.getItem("aVoir") || "[]")),
@@ -85,7 +85,6 @@ function fmtDuree(min) {
 function creneauxDe(item) { return etat.donnees.parItem.get(item.id) || []; }
 
 const LIBRE = new Set(["Disponible", "Peu de places"]);
-const MAX_HEURES_EN_LIGNE = 3; // agenda : au-delà, la ligne du jour résume le nombre d'horaires
 
 // Créneaux regroupés par jour (à partir d'aujourd'hui, horaires déjà passés exclus) :
 // [{ jour, horaires, resume, libres, dispo, places }]. `dispo` est l'état de la journée.
@@ -559,52 +558,87 @@ function afficherCarte(liste) {
   setTimeout(() => carteLeaflet.invalidateSize(), 50);
 }
 
-/* ---------- Agenda : séances, créneaux, débuts et derniers jours ---------- */
+/* ---------- Agenda : le programme du jour, comme au cinéma ----------
+   Une bande de jours en haut ; pour le jour choisi, chaque fiche montre ses horaires libres (à toucher pour ouvrir
+   la fiche avec cet horaire choisi), ou l'état de la journée quand la billetterie ne donne pas d'horaires.
+   Les fiches complètes ce jour-là sont rangées en bas, repliées (choisi par l'utilisateur le 2026-12-10). */
+
+const JOURS_AGENDA = 21;
+function jourAgenda(now) {
+  const today = now.slice(0, 10), fin = ajouterJours(today, JOURS_AGENDA - 1);
+  const dansLaBande = (j) => !!j && j >= today && j <= fin;
+  if (dansLaBande(etat.agendaJour)) return etat.agendaJour;
+  return joursQuand(now).find(dansLaBande) || today;
+}
+
+// Ce que montre une fiche pour un jour : créneaux du jour, badges ; null si rien ce jour-là.
+function seanceDuJour(it, jour, now) {
+  const j = joursDe(it, now).find((x) => x.jour === jour) || null;
+  const dernier = it.fin === jour, ouvre = it.debut === jour;
+  if (!j && !dernier && !ouvre) return null;
+  // « Seulement s'il reste des places » : ni complet ni « à vérifier » (le badge du jour reste).
+  if (j && etat.creneauxLibres && !LIBRE.has(j.dispo)) return dernier || ouvre ? { it, j: null, dernier, ouvre, complet: false } : null;
+  return { it, j, dernier, ouvre, complet: !!j && j.dispo === "Complet" };
+}
+
+function htmlSeance({ it, j, dernier, ouvre }, jour, today) {
+  const arr = /^75\d{3}$/.test(it.arrondissement || "") ? ` · ${Number(it.arrondissement.slice(3))}e` : "";
+  const ouv = (it.ouvertures || []).find(([d]) => d.startsWith(jour));
+  const horaires = ouv ? `${fmtHeure(ouv[0])} à ${fmtHeure(ouv[1] || ouv[0])}` : "";
+  const badge = dernier && ouvre ? "Ce jour seulement" : dernier ? "Dernier jour"
+    : ouvre ? (jour === today ? "Ouvre aujourd'hui" : "Premier jour") : "";
+  let bas = "";
+  const heures = j ? heuresAMontrer(j) : [];
+  if (heures.length) {
+    bas = `<div class="heures">${heures.map((c) => `<button class="puce-h ${c.dispo === "Peu de places" ? "peu" : c.dispo === "Inconnue" ? "inc" : ""}"
+      data-debut="${c.debut}" title="${esc(libelleDispo(c, "À vérifier"))}">${fmtHeure(c.debut)}</button>`).join("")}</div>`;
+    if (j.dispo === "Inconnue") bas += `<p class="journee inc">Places à vérifier sur la billetterie</p>`;
+  } else if (j && j.dispo !== "Complet") {
+    const etatJour = j.dispo === "Inconnue" ? "Places à vérifier sur la billetterie"
+      : j.places != null && j.places < 50 ? `Plus que ${j.places} place${j.places > 1 ? "s" : ""}`
+      : j.dispo === "Peu de places" ? "Peu de places" : "Places disponibles";
+    bas = `<p class="journee ${j.dispo === "Inconnue" ? "inc" : classeDispo(j.dispo)}">${etatJour}${horaires ? ` <span>· ouvert de ${horaires}</span>` : ""}</p>`;
+  } else if (j) {
+    bas = `<p class="journee ko">Complet</p>`;
+  } else if (horaires) {
+    bas = `<p class="journee inc">De ${horaires}</p>`;
+  }
+  return `<article class="seance" data-id="${esc(it.id)}" data-jour="${jour}" tabindex="0">
+    <div class="vign">${it.image ? `<img src="${esc(it.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}</div>
+    <div class="texte"><h3>${badge ? `<span class="badge-jour${dernier ? "" : " vert"}">${badge}</span> ` : ""}${esc(it.titre)}</h3>
+    <p class="ou">${esc(it.lieu)}${arr}</p></div>${bas}</article>`;
+}
 
 function afficherAgenda(liste, now) {
   const today = now.slice(0, 10);
-  const nbJours = 21;
+  const jour = jourAgenda(now);
   if (etat.agendaFavoris) liste = liste.filter((it) => etat.favoris.has(it.id) || etat.aVoir.has(it.id));
-  const jours = new Map();
-  for (let i = 0; i < nbJours; i++) jours.set(ajouterJours(today, i), []);
-  const ajouter = (jour, ligne) => { if (jours.has(jour)) jours.get(jour).push(ligne); };
+  const libresLe = (j) => liste.some((it) => { const d = joursDe(it, now).find((x) => x.jour === j); return d && LIBRE.has(d.dispo); });
 
-  // Une ligne par fiche et par jour. Jours complets masqués, sauf demande ; avec « Créneaux libres »,
-  // seuls restent les jours où il reste de la place.
-  for (const it of liste) {
-    for (const j of joursDe(it, now)) {
-      if (j.dispo === "Complet" && !etat.agendaComplets) continue;
-      if (etat.creneauxLibres && !LIBRE.has(j.dispo)) continue;
-      const heures = heuresAMontrer(j);
-      const quoi = !j.horaires.length ? texteSeances(j.resume.seances)
-        : heures.length && heures.length <= MAX_HEURES_EN_LIGNE ? heures.map((c) => fmtHeure(c.debut)).join(" · ")
-        : `${heures.length || j.horaires.length} horaires`;
-      const premiere = (heures[0] || j.horaires[0])?.debut;
-      ajouter(j.jour, { tri: premiere ? fmtHeure(premiere) : "00", it, quoi, creneau: j });
-    }
-  }
-  for (const it of liste) {
-    if (it.fin) ajouter(it.fin, { tri: "~", it, quoi: "Dernier jour", classe: "alerte" });
-    if (it.debut && it.debut >= today) ajouter(it.debut, { tri: "~", it, quoi: "Ouverture", classe: "vert" });
-  }
-  const html = [];
-  for (const [jour, lignes] of jours) {
-    if (!lignes.length) continue;
-    lignes.sort((a, b) => (a.tri < b.tri ? -1 : a.tri > b.tri ? 1 : 0));
-    const titre = jour === today ? "Aujourd'hui" : jour === ajouterJours(today, 1) ? "Demain" : fmtJour(jour, true);
-    html.push(`<details open data-jour="${jour}"><summary>${titre}</summary><ul>${lignes.map((l) => `<li data-id="${esc(l.it.id)}" tabindex="0">
-      <span class="quand ${l.classe || ""}">${esc(l.quand || l.quoi)}</span>
-      <span class="quoi"><strong>${esc(l.it.titre)}</strong><br><small>${esc(l.it.lieu)}</small></span>
-      ${l.creneau ? `<span class="dispo ${classeDispo(l.creneau.dispo)}">${esc(libelleDispo(l.creneau, "Voir billetterie"))}</span>` : ""}
-    </li>`).join("")}</ul></details>`);
-  }
-  const barre = `<div class="barre-agenda">
-    <label><input type="checkbox" data-agenda="agendaComplets" ${etat.agendaComplets ? "checked" : ""}> Afficher les jours complets</label>
-    <label><input type="checkbox" data-agenda="agendaFavoris" ${etat.agendaFavoris ? "checked" : ""}> Mes favoris seulement</label>
-    <label>Aller au <input type="date" id="agenda-date" min="${today}" max="${ajouterJours(today, nbJours - 1)}"></label>
-  </div>`;
-  $("#vue-agenda").innerHTML = barre + (html.join("") || `<p class="vide">Rien de prévu sur les ${nbJours} prochains jours avec ces filtres.</p>`);
-  $("#resume").textContent = `Les ${nbJours} prochains jours : séances, créneaux, ouvertures et derniers jours`;
+  const bande = Array.from({ length: JOURS_AGENDA }, (_, i) => {
+    const j = ajouterJours(today, i), d = dateObj(j);
+    const nom = i === 0 ? "Auj." : i === 1 ? "Dem." : majuscule(JOURS[d.getUTCDay()]);
+    return `<button data-jour-agenda="${j}" aria-pressed="${j === jour}" title="${esc(fmtJour(j, true))}">${nom}<b>${d.getUTCDate()}</b><span class="pt${libresLe(j) ? "" : " aucun"}"></span></button>`;
+  }).join("");
+
+  const seances = liste.map((it) => seanceDuJour(it, jour, now)).filter(Boolean);
+  // Du plus tôt au plus tard : premier horaire libre, sinon heure d'ouverture, sinon en fin de liste.
+  const premiere = (s) => (s.j && heuresAMontrer(s.j)[0]?.debut) || (s.it.ouvertures || []).find(([d]) => d.startsWith(jour))?.[0] || `${jour}T99`;
+  const ouvertes = seances.filter((s) => !s.complet).sort((a, b) => (premiere(a) < premiere(b) ? -1 : premiere(a) > premiere(b) ? 1 : 0));
+  const completes = seances.filter((s) => s.complet);
+
+  const nom = etat.section === "enfants" ? "activité" : etat.section === "expos" && !etat.evenements ? "exposition" : "fiche";
+  const n = ouvertes.filter((s) => s.j && LIBRE.has(s.j.dispo)).length;
+  $("#resume").textContent = `${majuscule(fmtJour(jour, true))} : ${n ? `${n} ${nom}${n > 1 ? "s" : ""}` : `aucune ${nom}`} avec des places`;
+
+  $("#vue-agenda").innerHTML = `<div class="bande-jours" role="group" aria-label="Choisir le jour">${bande}</div>
+    <div class="barre-agenda"><label><input type="checkbox" data-agenda="agendaFavoris" ${etat.agendaFavoris ? "checked" : ""}> Mes favoris seulement</label></div>
+    ${ouvertes.length ? `<div class="prog">${ouvertes.map((s) => htmlSeance(s, jour, today)).join("")}</div>`
+      : `<p class="vide">Rien avec des places ce jour-là. Essayez un autre jour.</p>`}
+    ${completes.length ? `<details class="complets"><summary>Complet ce jour-là (${completes.length})</summary>
+      <div class="prog">${completes.map((s) => htmlSeance(s, jour, today)).join("")}</div></details>` : ""}`;
+  const choisi = $("#vue-agenda .bande-jours [aria-pressed=true]");
+  if (choisi) choisi.parentElement.scrollLeft = choisi.offsetLeft - choisi.parentElement.clientWidth / 2 + choisi.clientWidth / 2;
 }
 function texteSeances(n) { return n ? `${n} séance${n > 1 ? "s" : ""}` : "Billets"; }
 function classeDispo(d) { return { Disponible: "ok", "Peu de places": "moyen", Complet: "ko" }[d] || ""; }
@@ -806,6 +840,14 @@ function choisirHeure(bouton) {
   dlg.querySelectorAll(".detail-jour .heure").forEach((b) => b.classList.toggle("choisie", b === bouton));
   choixFiche = { debut: bouton.dataset.debut };
   majMenuAgenda();
+}
+
+// Depuis l'agenda : la fiche s'ouvre sur le jour choisi, et sur l'horaire touché s'il y en a un.
+function ouvrirSeance(el, debut) {
+  ouvrirFiche(el.dataset.id);
+  choisirJour(el.dataset.jour);
+  const bouton = debut && [...$("#fiche").querySelectorAll(".detail-jour .heure")].find((b) => b.dataset.debut === debut);
+  if (bouton) { choisirHeure(bouton); bouton.scrollIntoView({ block: "center" }); }
 }
 
 /* ---------- Partager, ajouter à son agenda ---------- */
@@ -1057,7 +1099,7 @@ function basculer(type, id) {
 /* ---------- Filtres : interface et mémorisation ---------- */
 
 const CLES_FILTRES = ["section", "affichage", "q", "quand", "quandDate", "gratuit", "fermeBientot", "creneauxLibres", "enfants",
-  "evenements", "theme", "arr", "age", "tri", "agendaComplets", "agendaFavoris"];
+  "evenements", "theme", "arr", "age", "tri", "agendaFavoris"];
 function sauverFiltres() { localStorage.setItem("filtres", JSON.stringify(Object.fromEntries(CLES_FILTRES.map((k) => [k, etat[k]])))); }
 function chargerFiltres() {
   let o = {};
@@ -1249,12 +1291,17 @@ function brancher() {
     const liste = e.target.closest("[data-liste]")?.dataset.liste;
     if (liste === "ajouter") { ajouterListePartagee(); return; }
     if (liste === "fermer") { fermerListePartagee(); return; }
-    const el = e.target.closest(".carte[data-id], .mini[data-id], .agenda li[data-id]");
+    const jourAgenda = e.target.closest("[data-jour-agenda]");
+    if (jourAgenda) { etat.agendaJour = jourAgenda.dataset.jourAgenda; afficher(); return; }
+    const seance = e.target.closest(".seance[data-id]");
+    if (seance) { ouvrirSeance(seance, e.target.closest(".puce-h[data-debut]")?.dataset.debut); return; }
+    const el = e.target.closest(".carte[data-id], .mini[data-id]");
     if (el) ouvrirFiche(el.dataset.id);
   });
   document.body.addEventListener("keydown", (e) => {
     if (e.key !== "Enter") return;
-    const el = e.target.closest(".carte[data-id], .mini[data-id], .agenda li[data-id]");
+    if (e.target.matches(".seance[data-id]")) { ouvrirSeance(e.target); return; }
+    const el = e.target.closest(".carte[data-id], .mini[data-id]");
     if (el) ouvrirFiche(el.dataset.id);
   });
   $("#btn-partager-liste").addEventListener("click", partagerListe);
@@ -1299,13 +1346,6 @@ function brancher() {
     const cle = e.target.dataset.agenda;
     if (cle) { etat[cle] = e.target.checked; afficher(); }
   });
-  const allerAu = (e) => {
-    if (e.target.id !== "agenda-date" || !e.target.value) return;
-    const jour = document.querySelector(`#vue-agenda details[data-jour="${e.target.value}"]`);
-    if (jour) { jour.open = true; jour.scrollIntoView({ block: "start" }); }
-  };
-  $("#vue-agenda").addEventListener("input", allerAu);
-  $("#vue-agenda").addEventListener("change", allerAu);
   $("#aide").addEventListener("click", (e) => { if (e.target === $("#aide")) $("#aide").close(); });
   $("#btn-aide").addEventListener("click", ouvrirAide);
   $("#apropos").addEventListener("click", (e) => { if (e.target === $("#apropos")) $("#apropos").close(); });
