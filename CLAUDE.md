@@ -189,7 +189,7 @@ jours ou semaines). Une **section enfants** liste les ateliers et visites pour e
   du site et données du jour) ; sinon les favoris sont resynchronisés. Cloudflare redéploie ~2 min après chaque fusion.
 - Agenda « programme du jour » (2026-12-10, choisi par l'utilisateur parmi 3 maquettes : programme du jour, planning de la
   semaine, frise de la journée ; l'ancienne 1re colonne « Billets » / « 34 horaires » était jugée peu claire) : bande des
-  21 prochains jours (`.bande-jours`, point vert = des places ce jour-là ; jour choisi `etat.agendaJour`, non mémorisé, sinon
+  60 prochains jours (`.bande-jours`, tous les créneaux exportés ; mois écrit sur le 1er jour et chaque 1er du mois ; point vert = des places ce jour-là ; jour choisi `etat.agendaJour`, non mémorisé, sinon
   le jour de « Quand ? », sinon aujourd'hui) ; pour ce jour, une carte par fiche (`.seance` : photo, titre, lieu ·
   arrondissement, badge Dernier jour / Ouvre aujourd'hui / Ce jour seulement) avec **tous ses horaires libres en boutons**
   à faire défiler (`.puce-h`, orange = peu de places, gris = à vérifier) — toucher un horaire ouvre la fiche avec cet horaire
