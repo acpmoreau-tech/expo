@@ -63,6 +63,7 @@ def _item(it: Item, limite: datetime) -> dict:
         "billetterie": it.billetterie,
         "critiques": it.critiques,
         "ouvertures": ouvertures,
+        "soirs": [s for s in it.soirs if s[0] <= limite.date().isoformat()],
     }
     # On retire les champs vides pour alléger le fichier.
     return {k: v for k, v in data.items() if v not in (None, "", [], False)}

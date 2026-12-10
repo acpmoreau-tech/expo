@@ -510,15 +510,19 @@ test.describe("Nocturnes", () => {
     const jours = dlg.locator(".jour-nocturne");
     await expect(jours).toHaveCount(7);
     await expect(jours.first().locator("h3")).toHaveText("Ce soir · jeudi 10 déc.");
-    await expect(jours.first()).toContainText("Pas de nocturne connue");
+    // Liste vérifiée sur le site du musée (champ « soirs » de l'export) : minuit écrit en toutes lettres.
+    await expect(jours.first().locator(".lieu-nocturne")).toHaveText([/Centre Pompidou · 4e\s*jusqu'à minuit/]);
     const vendredi = jours.nth(1);
     await expect(vendredi.locator("h3")).toHaveText("Demain · vendredi 11 déc.");
     await expect(vendredi.locator(".lieu-nocturne")).toHaveText([/Maison européenne de la photographie · 4e\s*jusqu'à 21h30/]);
     // Fermeture à 19h00 tout juste : pas une nocturne. Rencontres et ateliers non plus.
-    await expect(dlg).not.toContainText("Grand Palais Immersif");
+    await expect(jours.nth(3)).not.toContainText("Grand Palais Immersif");
+    // Horaires OpenStreetMap du lieu (« soirs ») : le samedi jusqu'à 22h.
+    await expect(jours.nth(2).locator(".lieu-nocturne")).toHaveText([/Grand Palais Immersif · 12e\s*jusqu'à 22h00/]);
     await expect(dlg).not.toContainText("Conférence sur Monet");
     await expect(jours.nth(5)).toContainText("Musée de l'Orangerie");
-    await expect(dlg).toContainText("open data");
+    await expect(dlg).toContainText("sites des musées");
+    await expect(dlg).toContainText("OpenStreetMap");
     // Un musée par ligne ; ses expositions apparaissent quand on le touche.
     await expect(vendredi.getByRole("button", { name: "Photographies du Nord" })).toBeHidden();
     await vendredi.locator(".lieu-nocturne").click();
@@ -530,7 +534,8 @@ test.describe("Nocturnes", () => {
     await ouvrir(page);
     await expect(carteNommee(page, "Photographies du Nord").locator(".badge-nocturne")).toHaveText("Nocturne demain jusqu'à 21h30");
     await expect(carteNommee(page, "Monet, les Nymphéas").locator(".badge-nocturne")).toHaveText("Nocturne mar. jusqu'à 21h00");
-    await expect(carteNommee(page, "Voyage immersif").locator(".badge-nocturne")).toHaveCount(0);
+    await expect(carteNommee(page, "Voyage immersif").locator(".badge-nocturne")).toHaveText("Nocturne sam. jusqu'à 22h00");
+    await expect(carteNommee(page, "Kandinsky en temps réel").locator(".badge-nocturne")).toHaveText("Nocturne ce soir jusqu'à minuit");
     await affichage(page, "agenda").click();
     await page.locator("#vue-agenda .bande-jours button").nth(5).click();
     await expect(page.locator("#vue-agenda .seance", { hasText: "Monet" }).locator(".badge-nocturne")).toHaveText("Nocturne jusqu'à 21h00");

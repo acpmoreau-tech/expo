@@ -33,6 +33,7 @@ MAD = "https://billetterie.test-mad.fr"
 GP = "https://www.test-grandpalais.fr"
 ORSAY = "https://billetterie.test-orsay.fr"
 TELERAMA = "https://www.test-telerama.fr"
+OVERPASS = "https://overpass.test/api/interpreter"
 CRITIQUE_CEZANNE = f"{TELERAMA}/arts-expositions/au-grand-palais-cezanne_cri-7001.php"
 CRITIQUE_LYON = f"{TELERAMA}/arts-expositions/a-lyon-une-expo_cri-7002.php"
 CRITIQUE_BAL = f"{TELERAMA}/arts-expositions/au-bal-guido-guidi_cri-7003.php"
@@ -403,6 +404,10 @@ class ChaineComplete(unittest.TestCase):
                 return b""
             # File d'attente SecuTix (heures chargées) : redirection vers un autre serveur, jamais suivie.
             raise http.Redirection(url, "https://peak.test-secutix.com/pkpcontroller/selectqueue.do?q=1", "")
+        if url == OVERPASS:  # horaires OpenStreetMap (nocturnes)
+            return json.dumps({"elements": [{"type": "node", "lat": 48.86312, "lon": 2.33312, "tags": {
+                "name": "Musée des Arts Décoratifs", "tourism": "museum",
+                "opening_hours": "Tu-Su 11:00-18:00; Th 11:00-21:00"}}]}).encode()
         if url.startswith(ORSAY):
             return self._orsay(url, params or {})
         if url.startswith(TELERAMA):
@@ -806,6 +811,35 @@ class ChaineComplete(unittest.TestCase):
         def pompidou(d):
             return sorted((c["item"], c["debut"], c.get("releve")) for c in d["creneaux"] if POMPIDOU in c.get("lien", ""))
         self.assertEqual(pompidou(nuit), pompidou(matin))
+
+    def test_nocturnes_liste_des_musees_et_openstreetmap(self):
+        (self.racine / "config" / "nocturnes.json").write_text(json.dumps({
+            "sans_nocturne": [], "osm": {"url": OVERPASS},
+            "lieux": [{"nom": "Musée d'Orsay", "lieu": "musee d'orsay", "soirs": [{"jour": "jeudi", "jusqu_a": "21:45"}],
+                       "source": "https://www.musee-orsay.test/", "verifie": "2026-12-10"}]}), encoding="utf-8")
+        sortie = self.lancer("--dry-run")
+        self.assertIn("Nocturnes :", sortie)
+        items = {i["id"]: i for i in self.lire_export()["items"]}
+        cassatt = items["qfap:1010"]["soirs"]  # liste vérifiée sur le site du musée
+        self.assertTrue(cassatt)
+        for jour, fin, source in cassatt:
+            self.assertEqual(date.fromisoformat(jour).weekday(), 3)
+            self.assertEqual((fin, source), (f"{jour}T21:45", "musee"))
+        look = items["qfap:1007"]["soirs"]  # horaires OpenStreetMap du bâtiment
+        self.assertTrue(look)
+        self.assertEqual({(date.fromisoformat(j).weekday(), f[11:], s) for j, f, s in look}, {(3, "21:00", "osm")})
+        self.assertNotIn("soirs", items["qfap:1008"])  # Grand Palais : ni dans la liste ni dans OpenStreetMap
+        memo = json.loads((self.racine / "data" / "osm_horaires.json").read_text(encoding="utf-8"))
+        self.assertEqual(memo["lieux"][0]["soirs"], {"3": "21:00"})
+        # La tâche de nuit ne relit pas OpenStreetMap : elle reprend la lecture du matin.
+        self.pompidou_en_file = True
+        self.lancer("--dry-run")
+        self.pompidou_en_file = False
+        self.requetes.clear()
+        self.lancer("--rattrapage")
+        self.assertNotIn(OVERPASS, self.requetes)
+        nuit = {i["id"]: i for i in self.lire_export()["items"]}
+        self.assertEqual(nuit["qfap:1007"]["soirs"], look)
 
     def test_rattrapage_sans_erreur_ne_fait_rien(self):
         self.lancer("--dry-run")
