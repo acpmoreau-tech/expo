@@ -180,7 +180,6 @@ def collect(boutiques: list[dict], existants: list[Item] | None = None, pause: f
     open data (même lien de réservation, ou même lieu et titre proche) y rattache ses créneaux."""
     existants = existants or []
     today = aujourd_hui or datetime.now(PARIS).date()
-    fin_detail = today + timedelta(days=JOURS_HORAIRES)
     items, slots, erreurs = [], [], []
     deja: dict[tuple[str, str], Item] = {}  # même billet publié sous plusieurs numéros (une période chacun)
     for b in boutiques:
@@ -190,6 +189,10 @@ def collect(boutiques: list[dict], existants: list[Item] | None = None, pause: f
         generaux: list[Item] = []  # billet unique donnant accès à toutes les expositions du lieu
         exclure = [fold(m) for m in b.get("exclure", [])]  # billets hors sujet (autre ville, anniversaires…)
         lues = [0]  # pages lues avant une éventuelle file d'attente (indiqué dans le journal)
+        # Boutique sensible au volume (Paris Musées) : moins de jours détaillés, pauses plus longues.
+        attente = float(b.get("pause", pause))
+        fin_detail = today + timedelta(days=int(b.get("jours_horaires", JOURS_HORAIRES)))
+        a_detailler: list[tuple[Item, str, list[Slot], set]] = []
 
         def lire(url: str) -> str:
             page = _get(url)
@@ -203,7 +206,7 @@ def collect(boutiques: list[dict], existants: list[Item] | None = None, pause: f
             for path, pid in products:
                 if not rp.can_fetch(BROWSER_UA, base + path):
                     continue
-                time.sleep(pause)
+                time.sleep(attente)
                 page = lire(base + path)
                 item, jours = parse_product(page, base=base, product_id=pid, lieu_defaut=b["lieu"])
                 if not jours or any(m in fold(f"{item.titre} {item.lieu} {item.adresse}") for m in exclure):
@@ -239,13 +242,17 @@ def collect(boutiques: list[dict], existants: list[Item] | None = None, pause: f
                 if jour and today <= jour < fin_detail and liste:
                     slots.extend(_slots_horaires(cible, jour, liste, lien))
                     vus.add(jour)
+                a_detailler.append((cible, lien, jours, vus))
+            # Tous les calendriers sont lus avant le détail : une file d'attente qui arrive pendant le détail
+            # ne fait perdre aucun billet (leurs jours gardent le résumé du calendrier).
+            for cible, lien, jours, vus in a_detailler:
                 for s in jours:
                     if s.debut in vus or not (today <= s.debut < fin_detail) or s.disponibilite == "Complet":
                         continue
                     url = f"{lien}&date={s.debut:%d.%m.%Y}"
                     if not rp.can_fetch(BROWSER_UA, url):
                         continue
-                    time.sleep(pause)
+                    time.sleep(attente)
                     jour, liste = horaires(lire(url))
                     if jour == s.debut and liste:
                         slots.extend(_slots_horaires(cible, jour, liste, lien))
