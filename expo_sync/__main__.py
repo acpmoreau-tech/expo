@@ -21,7 +21,7 @@ from dataclasses import asdict
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from . import alerts, critiques, export, favoris_app, grandpalais, mad, opendata, rangement, secutix, seetickets
+from . import alerts, critiques, export, favoris_app, grandpalais, mad, nocturnes, opendata, rangement, secutix, seetickets
 from .model import PARIS, marquer_billetteries
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -87,6 +87,15 @@ def collect(billetteries: dict | None = None, critiques_en_ligne: bool = True):
         items, slots, erreurs = items + s_items, slots + s_slots, erreurs + s_err
     marquer_billetteries(items, billetteries.get("sans_lecture", []))
     rangement.ranger(items, config_lieux.get("themes"))
+    # Nocturnes : liste vérifiée sur les sites des musées, complétée par OpenStreetMap (relu le matin seulement).
+    regles = load_json(ROOT / "config" / "nocturnes.json", None)
+    if regles:
+        lieux_osm, err = ([], None) if not regles.get("osm") else nocturnes.lire_osm(
+            regles["osm"], ROOT / "data" / "osm_horaires.json", datetime.now(PARIS).date(), en_ligne=critiques_en_ligne)
+        if err:
+            print(f"  ! {err} (dernière lecture gardée)")
+        n = nocturnes.calculer(items, regles, lieux_osm, datetime.now(PARIS).date())
+        print(f"Nocturnes : {n} exposition(s) ouvertes après 19h au moins un soir")
     # Notes de la presse (données publiques des critiques), mémorisées d'un jour à l'autre.
     chemin_memo = ROOT / "data" / "critiques.json"
     memo = load_json(chemin_memo, {})

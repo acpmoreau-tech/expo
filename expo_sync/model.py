@@ -43,6 +43,7 @@ class Item:
     critiques: list[dict] = field(default_factory=list)  # notes de la presse : {"source", "note", "sur", "url"}
     credit: str = ""  # crédit de la photo
     images: list[str] = field(default_factory=list)  # autres photos (description, billetteries rattachées)
+    soirs: list[list[str]] = field(default_factory=list)  # nocturnes : [jour, fin, "musee" | "osm"] (nocturnes.py)
     masque: bool = False  # billet général du lieu, déjà recopié sur ses expositions : pas de fiche à part
 
 

@@ -201,8 +201,18 @@ jours ou semaines). Une **section enfants** liste les ateliers et visites pour e
   l'en-tête → fenêtre `#nocturnes` « Nocturnes de la semaine » : 7 jours à partir de ce soir, un musée par ligne (heure de
   fermeture la plus tardive, expositions repliées dessous → fiche), lien vers la liste de la Ville de Paris ; badge
   « Nocturne ce soir / demain / ven. jusqu'à 21h30 » sur les cartes (7 jours), « Nocturne jusqu'à … » dans l'agenda du
-  jour, ligne « Nocturne mardi 15 déc. jusqu'à 21h00 » dans la fiche. Limite : un lieu qui ne publie pas ses horaires dans
-  l'open data n'apparaît pas ; le Grand Palais (19h30 tous les jours) apparaît chaque soir avec ce seuil.
+  jour, ligne « Nocturne mardi 15 déc. jusqu'à 21h00 » dans la fiche. Le Grand Palais (19h30 tous les jours) apparaît chaque
+  soir avec ce seuil. **Compléments (2026-12-10, « solution 2 complétée par la 1 »)** : `expo_sync/nocturnes.py` calcule
+  `Item.soirs` (export `soirs` : [jour, fin, "musee"|"osm"], 60 jours ; fin « …T00:00 » du lendemain = « minuit ») ;
+  l'application prend la plus tardive des deux sources (`nocturneLe`). (2) `config/nocturnes.json` : nocturnes régulières de
+  23 grands lieux relevées sur leurs sites officiels (source et date `verifie` par lieu ; options `rang` = 1er jour du mois,
+  `sauf_mois`, `temporaires` = pas les collections permanentes ; `sans_nocturne` = 24/12, 25/12, 31/12, 1/1, 1/5) ; non
+  retenus faute de source à jour : Fondation Louis Vuitton, Picasso (1er mercredi), Lafayette Anticipations, Philharmonie.
+  (1) Lieux absents de la liste : `opening_hours` OpenStreetMap (une requête Overpass par jour, `overpass-api.de`, refusée
+  depuis la session cloud, lisible depuis GitHub Actions), formes simples seulement (horaires saisonniers ignorés), lieu à
+  ≤ 150 m de même nom ou ≤ 40 m ; dernière lecture dans `data/osm_horaires.json` (commité, reprise si Overpass est en
+  panne et au rattrapage de nuit). Une exposition dont l'open data donne les jours d'ouverture n'a pas de nocturne un
+  jour où elle est fermée. À revérifier de temps en temps.
 - Lisibilité (2026-12-09, demandée par l'utilisateur) : horaires en langage courant (`quandTexte` : « Demain à 14h00 »,
   « Samedi à 10h00 », date au-delà de 6 jours) ; prix court sur les cartes (`prixCourt`, d'après `prixDetail` : plein tarif,
   « 10 à 13 € », sinon tarif le plus élevé) ; dans la fiche, barre `.barre-reserver` collée en bas (prix + « Réserver »).

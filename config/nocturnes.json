@@ -1,0 +1,366 @@
+{
+ "_note": "Nocturnes régulières (fermeture après 19h) relevées sur le site officiel de chaque lieu. 'lieu' : morceau du nom du lieu (minuscules, sans accents). 'jusqu_a' : 24:00 = minuit. 'rang' : 1 = premier jour de ce nom du mois. 'sauf_mois' : mois sans nocturne. 'temporaires' : pas pour les collections permanentes. 'sans_nocturne' : jours (MM-JJ) de fermeture ou de fermeture avancée dans la plupart des musées. Les lieux absents viennent d'OpenStreetMap (osm). À revérifier de temps en temps (date 'verifie').",
+ "sans_nocturne": [
+  "12-24",
+  "12-25",
+  "12-31",
+  "01-01",
+  "05-01"
+ ],
+ "osm": {
+  "url": "https://overpass-api.de/api/interpreter"
+ },
+ "lieux": [
+  {
+   "nom": "Musée du Louvre",
+   "lieu": "musee du louvre",
+   "soirs": [
+    {
+     "jour": "mercredi",
+     "jusqu_a": "21:00"
+    },
+    {
+     "jour": "vendredi",
+     "jusqu_a": "21:00"
+    }
+   ],
+   "source": "https://contact.louvre.fr/hc/fr/articles/12845106010781-Quels-sont-les-horaires-d-ouverture-du-mus%C3%A9e",
+   "verifie": "2026-12-10"
+  },
+  {
+   "nom": "Musée d'Orsay",
+   "lieu": "musee d'orsay",
+   "soirs": [
+    {
+     "jour": "jeudi",
+     "jusqu_a": "21:45"
+    }
+   ],
+   "source": "https://www.musee-orsay.fr/en/visit",
+   "verifie": "2026-12-10"
+  },
+  {
+   "nom": "Musée de l'Orangerie",
+   "lieu": "orangerie",
+   "soirs": [
+    {
+     "jour": "vendredi",
+     "jusqu_a": "21:00"
+    }
+   ],
+   "source": "https://www.musee-orangerie.fr/en/visit-orangerie",
+   "verifie": "2026-12-10",
+   "note": "Pendant les expositions temporaires."
+  },
+  {
+   "nom": "Musée du quai Branly – Jacques Chirac",
+   "lieu": "quai branly",
+   "soirs": [
+    {
+     "jour": "jeudi",
+     "jusqu_a": "22:00"
+    }
+   ],
+   "source": "https://www.quaibranly.fr/fr/expositions/violence-silencieuse",
+   "verifie": "2026-12-10"
+  },
+  {
+   "nom": "Musée d'Art Moderne de Paris",
+   "lieu": "musee d'art moderne de paris",
+   "soirs": [
+    {
+     "jour": "jeudi",
+     "jusqu_a": "21:30"
+    }
+   ],
+   "source": "https://www.mam.paris.fr/fr/informations-pratiques",
+   "verifie": "2026-12-10",
+   "temporaires": true,
+   "note": "Expositions temporaires seulement."
+  },
+  {
+   "nom": "Grand Palais",
+   "lieu": "grand palais",
+   "soirs": [
+    {
+     "jour": "vendredi",
+     "jusqu_a": "22:00"
+    }
+   ],
+   "source": "https://www.grandpalais.fr/fr/media/document/reglement-de-visite-des-expositions-2026",
+   "verifie": "2026-12-10",
+   "note": "Expositions ouvertes jusqu'à 19h30 les autres jours."
+  },
+  {
+   "nom": "Petit Palais",
+   "lieu": "petit palais",
+   "soirs": [
+    {
+     "jour": "vendredi",
+     "jusqu_a": "20:00"
+    },
+    {
+     "jour": "samedi",
+     "jusqu_a": "20:00"
+    }
+   ],
+   "source": "https://www.petitpalais.paris.fr/visiter/preparer-votre-visite",
+   "verifie": "2026-12-10",
+   "temporaires": true,
+   "note": "Expositions temporaires seulement."
+  },
+  {
+   "nom": "Palais de Tokyo",
+   "lieu": "palais de tokyo",
+   "soirs": [
+    {
+     "jour": "lundi",
+     "jusqu_a": "22:00"
+    },
+    {
+     "jour": "mercredi",
+     "jusqu_a": "22:00"
+    },
+    {
+     "jour": "jeudi",
+     "jusqu_a": "24:00"
+    },
+    {
+     "jour": "vendredi",
+     "jusqu_a": "22:00"
+    },
+    {
+     "jour": "samedi",
+     "jusqu_a": "22:00"
+    },
+    {
+     "jour": "dimanche",
+     "jusqu_a": "22:00"
+    }
+   ],
+   "source": "https://palaisdetokyo.com/horaires-acces/",
+   "verifie": "2026-12-10",
+   "note": "Ouvert jusqu'à 22h (minuit le jeudi), fermé le mardi."
+  },
+  {
+   "nom": "Musée des Arts décoratifs",
+   "lieu": "arts decoratifs",
+   "soirs": [
+    {
+     "jour": "jeudi",
+     "jusqu_a": "21:00"
+    }
+   ],
+   "source": "https://madparis.fr/Horaires-7",
+   "verifie": "2026-12-10",
+   "temporaires": true,
+   "note": "Collections permanentes fermées en nocturne."
+  },
+  {
+   "nom": "Bourse de Commerce – Pinault Collection",
+   "lieu": "bourse de commerce",
+   "soirs": [
+    {
+     "jour": "vendredi",
+     "jusqu_a": "21:00"
+    },
+    {
+     "jour": "samedi",
+     "jusqu_a": "21:00",
+     "rang": 1
+    }
+   ],
+   "source": "https://www.pinaultcollection.com/en/boursedecommerce/faq",
+   "verifie": "2026-12-10",
+   "note": "Premier samedi du mois : gratuit de 17h à 21h."
+  },
+  {
+   "nom": "Jeu de Paume",
+   "lieu": "jeu de paume",
+   "soirs": [
+    {
+     "jour": "mardi",
+     "jusqu_a": "21:00"
+    }
+   ],
+   "source": "https://jeudepaume.org/visite/horaires-acces/",
+   "verifie": "2026-12-10"
+  },
+  {
+   "nom": "Cité de l'architecture et du patrimoine",
+   "lieu": "cite de l'architecture",
+   "soirs": [
+    {
+     "jour": "jeudi",
+     "jusqu_a": "21:00"
+    }
+   ],
+   "source": "https://citedelarchitecture.fr/fr/article/visiteurs-individuels-0",
+   "verifie": "2026-12-10"
+  },
+  {
+   "nom": "Musée du Luxembourg",
+   "lieu": "musee du luxembourg",
+   "soirs": [
+    {
+     "jour": "lundi",
+     "jusqu_a": "22:00"
+    }
+   ],
+   "source": "https://museeduluxembourg.fr/en/frequently-asked-questions",
+   "verifie": "2026-12-10"
+  },
+  {
+   "nom": "Musée des Arts et Métiers",
+   "lieu": "arts et metiers",
+   "soirs": [
+    {
+     "jour": "vendredi",
+     "jusqu_a": "21:00"
+    }
+   ],
+   "source": "https://www.arts-et-metiers.net/musee/horaires-et-acces",
+   "verifie": "2026-12-10"
+  },
+  {
+   "nom": "Musée Marmottan Monet",
+   "lieu": "marmottan",
+   "soirs": [
+    {
+     "jour": "jeudi",
+     "jusqu_a": "21:00"
+    }
+   ],
+   "source": "https://www.marmottan.fr/en/prepare-your-visit/practical-information/",
+   "verifie": "2026-12-10"
+  },
+  {
+   "nom": "Musée Jacquemart-André",
+   "lieu": "jacquemart",
+   "soirs": [
+    {
+     "jour": "vendredi",
+     "jusqu_a": "21:00"
+    }
+   ],
+   "source": "https://www.musee-jacquemart-andre.com/en/prepare-your-visit/opening-times-and-access",
+   "verifie": "2026-12-10"
+  },
+  {
+   "nom": "Maison Européenne de la Photographie",
+   "lieu": "maison europeenne de la photographie",
+   "soirs": [
+    {
+     "jour": "jeudi",
+     "jusqu_a": "22:00"
+    }
+   ],
+   "source": "https://www.mep-fr.org/en/visit/",
+   "verifie": "2026-12-10"
+  },
+  {
+   "nom": "Atelier des Lumières",
+   "lieu": "atelier des lumieres",
+   "soirs": [
+    {
+     "jour": "vendredi",
+     "jusqu_a": "22:00"
+    },
+    {
+     "jour": "samedi",
+     "jusqu_a": "22:00"
+    }
+   ],
+   "source": "https://www.atelier-lumieres.com/",
+   "verifie": "2026-12-10"
+  },
+  {
+   "nom": "Musée de la Chasse et de la Nature",
+   "lieu": "chasse et de la nature",
+   "soirs": [
+    {
+     "jour": "mercredi",
+     "jusqu_a": "21:30",
+     "sauf_mois": [
+      7,
+      8
+     ]
+    }
+   ],
+   "source": "https://www.chassenature.org/acces-horaires",
+   "verifie": "2026-12-10",
+   "note": "Pas de nocturne en juillet et août."
+  },
+  {
+   "nom": "Fondation Cartier pour l'art contemporain",
+   "lieu": "fondation cartier pour l'art",
+   "soirs": [
+    {
+     "jour": "vendredi",
+     "jusqu_a": "22:00"
+    }
+   ],
+   "source": "https://www.fondationcartier.com/webapp/informations-pratiques",
+   "verifie": "2026-12-10"
+  },
+  {
+   "nom": "Musée Maillol",
+   "lieu": "musee maillol",
+   "soirs": [
+    {
+     "jour": "jeudi",
+     "jusqu_a": "22:00"
+    }
+   ],
+   "source": "https://museemaillol.com/",
+   "verifie": "2026-12-10"
+  },
+  {
+   "nom": "Catacombes de Paris",
+   "lieu": "catacombes",
+   "soirs": [
+    {
+     "jour": "mardi",
+     "jusqu_a": "20:30"
+    },
+    {
+     "jour": "mercredi",
+     "jusqu_a": "20:30"
+    },
+    {
+     "jour": "jeudi",
+     "jusqu_a": "20:30"
+    },
+    {
+     "jour": "vendredi",
+     "jusqu_a": "20:30"
+    },
+    {
+     "jour": "samedi",
+     "jusqu_a": "20:30"
+    },
+    {
+     "jour": "dimanche",
+     "jusqu_a": "20:30"
+    }
+   ],
+   "source": "https://www.catacombes.paris.fr/en",
+   "verifie": "2026-12-10",
+   "note": "Ouvert jusqu'à 20h30 (dernière entrée 19h30), fermé le lundi."
+  },
+  {
+   "nom": "Institut du monde arabe",
+   "lieu": "institut du monde arabe",
+   "soirs": [
+    {
+     "jour": "mercredi",
+     "jusqu_a": "21:30"
+    }
+   ],
+   "source": "https://www.imarabe.org/fr/agenda/expositions-musee/les-secrets-alhambra",
+   "verifie": "2026-12-10",
+   "temporaires": true,
+   "note": "Nocturne de l'exposition « Les secrets de l'Alhambra »."
+  }
+ ]
+}

@@ -101,6 +101,13 @@
      "2026-12-10T11:00",
      "2026-12-10T18:00"
     ]
+   ],
+   "soirs": [
+    [
+     "2026-12-10",
+     "2026-12-11T00:00",
+     "musee"
+    ]
    ]
   },
   {
@@ -132,7 +139,14 @@
      "2026-12-13T19:00"
     ]
    ],
-   "prixDetail": "De 10 à 13 euros.\nGratuit pour les moins de 3 ans."
+   "prixDetail": "De 10 à 13 euros.\nGratuit pour les moins de 3 ans.",
+   "soirs": [
+    [
+     "2026-12-12",
+     "2026-12-12T22:00",
+     "osm"
+    ]
+   ]
   },
   {
    "id": "t:conference",
