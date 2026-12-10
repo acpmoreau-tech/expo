@@ -311,3 +311,25 @@ main { max-width: 1200px; margin: 0 auto; padding: 10px 12px 20px; }
 .bandeau-liste p, .etat-synchro { margin: 0; flex: 1 1 200px; }
 .bandeau-liste p { font-weight: 600; }
 .etat-synchro { color: var(--doux); font-size: .9rem; }
+
+/* Nocturnes (2026-12-10) : bouton de l'en-tête, page de la semaine, badges. */
+.btn-nocturnes { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--bord); background: var(--carte); color: var(--entete-texte);
+  border-radius: 99px; padding: 3px 10px 3px 7px; font-size: .8rem; font-weight: 600; cursor: pointer; }
+.btn-nocturnes .icone { width: 1.1em; height: 1.1em; }
+.badge.badge-nocturne, .badge-nocturne { background: #e9e6f5; color: #3c3577; font-weight: 600; }
+p.badge-nocturne { display: inline-block; margin: 4px 0 0; font-size: .74rem; padding: 1px 8px; border-radius: 99px; }
+.nocturne-fiche { color: #3c3577; font-weight: 600; }
+.jour-nocturne { border-top: 1px solid var(--bord); padding: 10px 0 4px; }
+.jour-nocturne h3 { margin: 0 0 6px; font-family: var(--serif); font-size: 1.1rem; }
+.jour-nocturne h3::first-letter { text-transform: uppercase; }
+.nocturne-lieu { margin: 0; border-bottom: 1px dashed var(--bord); }
+.nocturne-lieu:last-child { border-bottom: 0; }
+.lieu-nocturne { margin: 0; padding: 7px 0; display: flex; justify-content: space-between; gap: 10px; align-items: baseline; cursor: pointer; list-style: none; }
+.lieu-nocturne::-webkit-details-marker { display: none; }
+.lieu-nocturne strong { font-weight: 600; }
+.lieu-nocturne strong::after { content: " ▸"; color: var(--doux); font-weight: 400; }
+.nocturne-lieu[open] .lieu-nocturne strong::after { content: " ▾"; }
+.nocturne-lieu .expos-nocturne { padding: 0 0 8px; }
+.lieu-nocturne span { flex: none; color: #3c3577; font-weight: 600; font-size: .9rem; }
+.expos-nocturne { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-top: 4px; }
+.expos-nocturne button { border: 0; background: none; padding: 0; color: var(--lien); text-decoration: underline; font-size: .88rem; text-align: left; cursor: pointer; }

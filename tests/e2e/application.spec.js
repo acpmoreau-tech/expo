@@ -501,6 +501,44 @@ test.describe("Onglet Agenda : le programme du jour", () => {
   });
 });
 
+test.describe("Nocturnes", () => {
+  test("page « Nocturnes de la semaine » : jour par jour, les lieux ouverts après 19h", async ({ page }) => {
+    await ouvrir(page);
+    await page.getByRole("button", { name: "Nocturnes" }).click();
+    const dlg = page.locator("#nocturnes");
+    await expect(dlg.getByRole("heading", { name: "Nocturnes de la semaine" })).toBeVisible();
+    const jours = dlg.locator(".jour-nocturne");
+    await expect(jours).toHaveCount(7);
+    await expect(jours.first().locator("h3")).toHaveText("Ce soir · jeudi 10 déc.");
+    await expect(jours.first()).toContainText("Pas de nocturne connue");
+    const vendredi = jours.nth(1);
+    await expect(vendredi.locator("h3")).toHaveText("Demain · vendredi 11 déc.");
+    await expect(vendredi.locator(".lieu-nocturne")).toHaveText([/Maison européenne de la photographie · 4e\s*jusqu'à 21h30/]);
+    // Fermeture à 19h00 tout juste : pas une nocturne. Rencontres et ateliers non plus.
+    await expect(dlg).not.toContainText("Grand Palais Immersif");
+    await expect(dlg).not.toContainText("Conférence sur Monet");
+    await expect(jours.nth(5)).toContainText("Musée de l'Orangerie");
+    await expect(dlg).toContainText("open data");
+    // Un musée par ligne ; ses expositions apparaissent quand on le touche.
+    await expect(vendredi.getByRole("button", { name: "Photographies du Nord" })).toBeHidden();
+    await vendredi.locator(".lieu-nocturne").click();
+    await vendredi.getByRole("button", { name: "Photographies du Nord" }).click();
+    await expect(page.locator("#fiche").getByRole("heading", { name: "Photographies du Nord" })).toBeVisible();
+  });
+
+  test("badge « Nocturne » sur les cartes, dans l'agenda et dans la fiche", async ({ page }) => {
+    await ouvrir(page);
+    await expect(carteNommee(page, "Photographies du Nord").locator(".badge-nocturne")).toHaveText("Nocturne demain jusqu'à 21h30");
+    await expect(carteNommee(page, "Monet, les Nymphéas").locator(".badge-nocturne")).toHaveText("Nocturne mar. jusqu'à 21h00");
+    await expect(carteNommee(page, "Voyage immersif").locator(".badge-nocturne")).toHaveCount(0);
+    await affichage(page, "agenda").click();
+    await page.locator("#vue-agenda .bande-jours button").nth(5).click();
+    await expect(page.locator("#vue-agenda .seance", { hasText: "Monet" }).locator(".badge-nocturne")).toHaveText("Nocturne jusqu'à 21h00");
+    await page.locator("#vue-agenda .seance", { hasText: "Monet" }).locator("h3").click();
+    await expect(page.locator("#fiche .essentiel")).toContainText("Nocturne mardi 15 déc. jusqu'à 21h00");
+  });
+});
+
 test.describe("Onglet Carte", () => {
   test("regroupe les fiches par lieu et ouvre une fiche depuis une bulle", async ({ page }) => {
     await ouvrir(page);
@@ -770,7 +808,7 @@ test.describe("Partager et ajouter à l'agenda", () => {
     await fiche.getByRole("button", { name: "Agenda" }).click();
     await expect(fiche.locator(".menu-agenda")).toContainText("ven. 11 déc. à 10h00");
     await expect(fiche.locator(".menu-agenda").getByRole("link", { name: "Google Agenda" }))
-      .toHaveAttribute("href", /dates=20261211T100000%2F20261211T180000/);
+      .toHaveAttribute("href", /dates=20261211T100000%2F20261211T213000/);
   });
 });
 
