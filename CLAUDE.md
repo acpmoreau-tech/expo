@@ -75,7 +75,7 @@ jours ou semaines). Une **section enfants** liste les ateliers et visites pour e
   (`releve`) et expire 3 jours après elle, même repris plusieurs fois ; **rattrapage de nuit**
   (`python -m expo_sync --rattrapage`, cron `17 0 * * *` dans `sync.yml`) : relit seulement l'open data et les
   billetteries en erreur dans l'export précédent, garde le relevé du matin (daté) des autres et les notes déjà
-  mémorisées, ne touche ni Notion ni l'e-mail ; rien si aucune billetterie n'était en erreur. Essai réel du 2026-12-05 (soir, Paris Musées en file
+  mémorisées, ne touche ni Notion ni l'e-mail ; rien si aucune billetterie n'était en erreur. Nuit du 2026-12-10 : rattrapage en file après **575 pages lues** (le volume la déclenche) → réglages par boutique `jours_horaires` (Paris Musées : 7) et `pause` (2 s), et **calendriers de tous les billets lus avant le détail heure par heure** (une file pendant le détail ne fait perdre aucun billet). Essai réel du 2026-12-05 (soir, Paris Musées en file
   d'attente) : 6 min, 204 fiches, 2 323 créneaux.
 - `mad.py` (2026-12-05) : Musée des Arts Décoratifs. Catalogue `/catalogue-billetterie` → `/detail-activite/…`
   (`ACTIVITE_ID`, `CAISSE_ID`, balises og:) → services web publics `ws-dates-for-activite` et

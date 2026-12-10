@@ -335,6 +335,7 @@ class ChaineComplete(unittest.TestCase):
         self.opendata_en_panne = False
         self.favoris_app = {}
         self.pompidou_en_file = False
+        self.pompidou_file_sur_detail = False
         self.emails: list[tuple[str, str, list[str]]] = []
         self.requetes: list[str] = []
         for cible, valeur in [
@@ -343,10 +344,12 @@ class ChaineComplete(unittest.TestCase):
             p = mock.patch.object(principal, cible, valeur)
             p.start()
             self.addCleanup(p.stop)
-        for p in (mock.patch.object(http, "request", self._reseau), mock.patch("time.sleep"),
-                  mock.patch.object(alerts, "send", self._envoyer)):
+        for p in (mock.patch.object(http, "request", self._reseau), mock.patch.object(alerts, "send", self._envoyer)):
             p.start()
             self.addCleanup(p.stop)
+        attente = mock.patch("time.sleep")
+        self.pauses = attente.start()  # pauses entre deux requêtes (vérifiées par certains tests)
+        self.addCleanup(attente.stop)
 
     # --- Réseau simulé -------------------------------------------------------------------------
     def _reseau(self, url: str, *, method: str = "GET", params=None, headers=None, body=None, **kw):
@@ -365,6 +368,9 @@ class ChaineComplete(unittest.TestCase):
             if self.opendata_en_panne:
                 raise RuntimeError("HTTP 503 sur opendata")
             return json.dumps(enregistrements_opendata()).encode()
+        if self.pompidou_file_sur_detail and url.startswith(POMPIDOU) and "&date=" in url:
+            # File d'attente qui arrive en cours de lecture, pendant le détail heure par heure.
+            raise http.Redirection(url, "https://peak.test-secutix.com/pkpcontroller/selectqueue.do?q=1", "")
         if self.pompidou_en_file and url.startswith(POMPIDOU):
             raise http.Redirection(url, "https://peak.test-secutix.com/pkpcontroller/selectqueue.do?q=1", "")
         if url == f"{POMPIDOU}/robots.txt":
@@ -680,6 +686,40 @@ class ChaineComplete(unittest.TestCase):
         self.assertEqual(len(d["erreurs"]), 1)
         self.assertIn("secutix:billetterie.test-pompidou.fr:501", {i["id"] for i in d["items"]})
         self.assertFalse(any("peak.test-secutix" in u for u in self.requetes))
+
+    def regler_pompidou(self, **reglages):
+        config = json.loads((self.racine / "config" / "billetteries.json").read_text(encoding="utf-8"))
+        config["secutix"][0].update(reglages)
+        (self.racine / "config" / "billetteries.json").write_text(json.dumps(config), encoding="utf-8")
+
+    def test_billetterie_chargee_lue_avec_moderation(self):
+        # Paris Musées déclenche sa file d'attente quand on lit trop de pages (575 la nuit du 2026-12-10) :
+        # moins de jours détaillés heure par heure et des pauses plus longues pour cette boutique.
+        self.regler_pompidou(jours_horaires=7, pause=3)
+        self.lancer("--dry-run")
+        demandes = " ".join(self.requetes)
+        self.assertIn(f"productId=501&date={_jour(4):%d.%m.%Y}", demandes)
+        self.assertNotIn(f"productId=501&date={_jour(20):%d.%m.%Y}", demandes)
+        self.assertIn(mock.call(3.0), self.pauses.call_args_list)
+        # Les jours au-delà gardent leur résumé du calendrier.
+        kandinsky = "secutix:billetterie.test-pompidou.fr:501"
+        creneaux = [c for c in self.lire_export()["creneaux"] if c["item"] == kandinsky]
+        self.assertTrue(any(c["debut"].startswith(str(_jour(20))) for c in creneaux), creneaux)
+
+    def test_file_d_attente_pendant_le_detail_garde_tous_les_calendriers(self):
+        # Les calendriers de tous les billets sont lus d'abord, le détail heure par heure ensuite :
+        # une file d'attente pendant le détail ne fait perdre aucun billet.
+        self.pompidou_file_sur_detail = True
+        sortie = self.lancer("--dry-run")
+        self.assertIn("Centre Pompidou : renvoi vers peak.test-secutix.com", sortie)
+        d = self.lire_export()
+        ids = {c["item"] for c in d["creneaux"]}
+        self.assertIn("secutix:billetterie.test-pompidou.fr:501", ids)
+        # (le billet 502 « Atelier famille » porte ses créneaux sur la fiche open data qfap:1006)
+        self.assertIn("qfap:1006", ids)
+        self.assertEqual(len(d["erreurs"]), 1)
+        # Une seule page de détail demandée : on s'arrête dès le renvoi.
+        self.assertEqual(sum("&date=" in u for u in self.requetes), 1)
 
     def test_billetterie_indisponible_garde_le_releve_precedent(self):
         self.lancer("--dry-run")
