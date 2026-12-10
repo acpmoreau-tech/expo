@@ -563,7 +563,7 @@ function afficherCarte(liste) {
    la fiche avec cet horaire choisi), ou l'état de la journée quand la billetterie ne donne pas d'horaires.
    Les fiches complètes ce jour-là sont rangées en bas, repliées (choisi par l'utilisateur le 2026-12-10). */
 
-const JOURS_AGENDA = 21;
+const JOURS_AGENDA = 60; // autant que les créneaux exportés (2 mois)
 function jourAgenda(now) {
   const today = now.slice(0, 10), fin = ajouterJours(today, JOURS_AGENDA - 1);
   const dansLaBande = (j) => !!j && j >= today && j <= fin;
@@ -618,7 +618,9 @@ function afficherAgenda(liste, now) {
   const bande = Array.from({ length: JOURS_AGENDA }, (_, i) => {
     const j = ajouterJours(today, i), d = dateObj(j);
     const nom = i === 0 ? "Auj." : i === 1 ? "Dem." : majuscule(JOURS[d.getUTCDay()]);
-    return `<button data-jour-agenda="${j}" aria-pressed="${j === jour}" title="${esc(fmtJour(j, true))}">${nom}<b>${d.getUTCDate()}</b><span class="pt${libresLe(j) ? "" : " aucun"}"></span></button>`;
+    // Le mois sur le premier jour de la bande et sur chaque 1er du mois.
+    const mois = i === 0 || d.getUTCDate() === 1 ? `<span class="mois">${MOIS[d.getUTCMonth()]}</span>` : "";
+    return `<button class="${mois && i ? "debut-mois" : ""}" data-jour-agenda="${j}" aria-pressed="${j === jour}" title="${esc(fmtJour(j, true))}">${mois}${nom}<b>${d.getUTCDate()}</b><span class="pt${libresLe(j) ? "" : " aucun"}"></span></button>`;
   }).join("");
 
   const seances = liste.map((it) => seanceDuJour(it, jour, now)).filter(Boolean);

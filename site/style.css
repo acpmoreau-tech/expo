@@ -131,6 +131,11 @@ main { max-width: 1200px; margin: 0 auto; padding: 10px 12px 20px; }
 .bande-jours button b { display: block; font-size: 1.15rem; color: var(--texte); font-family: var(--serif); }
 .bande-jours button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #f3e6e8; }
 .bande-jours button[aria-pressed="true"] b { color: #fff; }
+.bande-jours { padding-top: 16px; }
+.bande-jours button { position: relative; }
+.bande-jours .mois { position: absolute; left: 0; top: -16px; font-size: .72rem; font-weight: 700; color: var(--accent); white-space: nowrap; }
+.bande-jours button.debut-mois { margin-left: 8px; }
+.bande-jours button.debut-mois::before { content: ""; position: absolute; left: -8px; top: 4px; bottom: 4px; border-left: 2px solid var(--bord); }
 .bande-jours .pt { display: block; width: 6px; height: 6px; border-radius: 50%; background: var(--vert); margin: 3px auto 0; }
 .bande-jours .pt.aucun { visibility: hidden; }
 .bande-jours button[aria-pressed="true"] .pt { background: #fff; }

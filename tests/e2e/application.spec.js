@@ -417,11 +417,17 @@ test.describe("Onglet Agenda : le programme du jour", () => {
     await ouvrir(page);
     await choisir(page, "plus", "Inclure les rencontres et visites guidées");
     await affichage(page, "agenda").click();
-    // Bande des 21 prochains jours, aujourd'hui choisi ; plus de colonne « Billets » ni « N horaires ».
-    await expect(jours(page)).toHaveCount(21);
+    // Bande des 60 prochains jours (tous les créneaux exportés), aujourd'hui choisi ; plus de colonne « Billets » ni « N horaires ».
+    await expect(jours(page)).toHaveCount(60);
     await expect(jours(page).first()).toHaveAttribute("aria-pressed", "true");
     await expect(jours(page).first()).toContainText("Auj.");
     await expect(jours(page).nth(1)).toContainText("Dem.");
+    // Le mois est écrit sur le premier jour et sur chaque 1er du mois.
+    await expect(jours(page).first().locator(".mois")).toHaveText("déc.");
+    await expect(jours(page).nth(1).locator(".mois")).toHaveCount(0);
+    await expect(jours(page).nth(22)).toContainText("1");
+    await expect(jours(page).nth(22).locator(".mois")).toHaveText("janv.");
+    await expect(jours(page).nth(22)).toHaveAttribute("title", "vendredi 1 janv.");
     await expect(page.locator("#vue-agenda .quand")).toHaveCount(0);
     await expect(resume(page)).toHaveText("Jeudi 10 déc. : aucune fiche avec des places");
     // Complet aujourd'hui : rangé en bas, replié, avec son badge d'ouverture.
